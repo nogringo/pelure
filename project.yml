@@ -1,0 +1,107 @@
+name: Pelure
+options:
+  bundleIdPrefix: org.pelure
+  deploymentTarget:
+    macOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    ARCHS: arm64
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "4"
+    ENABLE_HARDENED_RUNTIME: YES
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  Pelure:
+    type: application
+    platform: macOS
+    sources: [App, Shared]
+    dependencies:
+      - target: PelureExtension
+      - target: PelureFilter
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.pelure.app
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: fr
+        NSSystemExtensionUsageDescription: Pelure fait passer les apps choisies par le réseau Tor.
+    entitlements:
+      path: App/Pelure.entitlements
+      properties:
+        com.apple.developer.system-extension.install: true
+        com.apple.developer.networking.networkextension: [app-proxy-provider, dns-proxy, content-filter-provider]
+        com.apple.security.application-groups: [$(TeamIdentifierPrefix)org.pelure.app]
+  PelureExtension:
+    type: system-extension
+    platform: macOS
+    sources: [Extension, ExtensionShared, Shared]
+    preBuildScripts:
+      - name: Build Tor engine
+        basedOnDependencyAnalysis: false
+        script: |
+          # Xcode's own variables break the C dependencies' build scripts.
+          env -i HOME="$HOME" PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/bin:/bin" MACOSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
+            cargo build --release --target aarch64-apple-darwin --manifest-path "$SRCROOT/core/Cargo.toml"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.pelure.app.extension
+        PRODUCT_NAME: $(PRODUCT_BUNDLE_IDENTIFIER)
+        PRODUCT_MODULE_NAME: PelureExtension
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/core/include
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/core/target/aarch64-apple-darwin/release
+        OTHER_LDFLAGS: -ltorcore -liconv -framework Security -framework SystemConfiguration
+    info:
+      path: Extension/Info.plist
+      properties:
+        CFBundleDisplayName: Pelure
+        CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSSystemExtensionUsageDescription: Pelure fait passer les apps choisies par le réseau Tor.
+        ProxyMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension
+        NetworkExtension:
+          NEMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension
+          NEProviderClasses:
+            com.apple.networkextension.app-proxy: $(PRODUCT_MODULE_NAME).TransparentProxyProvider
+            com.apple.networkextension.dns-proxy: $(PRODUCT_MODULE_NAME).DNSProxyProvider
+    entitlements:
+      path: Extension/Extension.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.network.server: true
+        com.apple.developer.networking.networkextension: [app-proxy-provider, dns-proxy]
+        com.apple.security.application-groups: [$(TeamIdentifierPrefix)org.pelure.app]
+  PelureFilter:
+    type: system-extension
+    platform: macOS
+    sources: [Filter, ExtensionShared, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.pelure.app.filter
+        PRODUCT_NAME: $(PRODUCT_BUNDLE_IDENTIFIER)
+        PRODUCT_MODULE_NAME: PelureFilter
+    info:
+      path: Filter/Info.plist
+      properties:
+        CFBundleDisplayName: Pelure, coupe-circuit
+        CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSSystemExtensionUsageDescription: Bloque les apps choisies quand Tor ne fonctionne pas.
+        ProxyMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension
+        NetworkExtension:
+          NEMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.filter
+          NEProviderClasses:
+            com.apple.networkextension.filter-data: $(PRODUCT_MODULE_NAME).FilterProvider
+    entitlements:
+      path: Filter/Filter.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.developer.networking.networkextension: [content-filter-provider]
+        com.apple.security.application-groups: [$(TeamIdentifierPrefix)org.pelure.app]

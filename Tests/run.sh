@@ -1,0 +1,13 @@
+#!/bin/sh
+# Exercises the Tor engine on the live network, without the system extension.
+# Usage: Tests/run.sh [cold-start]
+set -e
+cd "$(dirname "$0")/.."
+out="${TMPDIR:-/tmp}/pelure-test"
+mkdir -p "$out/data" && chmod 700 "$out/data"
+export MACOSX_DEPLOYMENT_TARGET=15.0
+cargo build --quiet --release --target aarch64-apple-darwin --manifest-path core/Cargo.toml
+swiftc -O -target arm64-apple-macos15.0 -I core/include Extension/Tor.swift Tests/main.swift \
+    core/target/aarch64-apple-darwin/release/libtorcore.a \
+    -framework Security -framework SystemConfiguration -liconv -o "$out/test"
+exec "$out/test" "$out/data" "$@"

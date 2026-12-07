@@ -1,0 +1,4 @@
+module TorCore {
+    header "torcore.h"
+    export *
+}
