@@ -1,5 +1,6 @@
 #!/bin/bash
-# Looks for traffic that escapes Tor while the Tor extension of the installed Pelure is killed again and again.
+# Looks for traffic that escapes Tor while the settings of the installed Pelure change, then while its Tor
+# extension is killed again and again.
 # Pelure must be on. In "Only chosen apps" mode, add build/LeakProbe.app to the list first.
 # Your Tor apps lose their connections during the test.
 # Usage: sudo Tests/leak.sh [crashes]
@@ -12,9 +13,9 @@ escaped="> (198\.1[89]\.|2001:db8:)|$label-escape"
 
 die() {
     echo "FAIL $*"
-    if [ -s "$out/crashes" ] && [ "$(leaks)" != 0 ]; then
-        echo "The first leaked packets, after the time of each crash:"
-        cat "$out/crashes"
+    if [ -s "$out/events" ] && [ "$(leaks)" != 0 ]; then
+        echo "The first leaked packets, after the time of each change and crash:"
+        cat "$out/events"
         grep -E "$escaped" "$out/packets" | head -20
     fi
     exit 1
@@ -22,6 +23,12 @@ die() {
 extension() { pgrep -f "/$identifier.systemextension/Contents/MacOS/"; }
 leaks() { grep -cE "$escaped" "$out/packets"; }
 seen() { grep -qE "$1" "$out/packets"; }
+event() { echo "$(date +%T) $*" >>"$out/events"; }
+listed_apps() {
+    for key in excludedApps apps; do
+        sudo -H -u "$SUDO_USER" defaults export "${identifier%.extension}" - | plutil -extract $key raw - 2>/dev/null | base64 -D
+    done | grep -o '"path":' | wc -l
+}
 
 [ "$(id -u)" = 0 ] && [ -n "$SUDO_USER" ] || die "run it with sudo"
 identifier=$(sed -n 's/.*PRODUCT_BUNDLE_IDENTIFIER: \(.*\.extension\)$/\1/p' project.yml)
@@ -62,12 +69,37 @@ echo "OK   everything goes through Tor"
 "$probe" escape 86400 "$label-escape" &
 traffic=$!
 sleep 2
+
+echo "     In Pelure, add any app to the list, then remove it. You have 2 minutes."
+before=$(leaks)
+listed=$(listed_apps)
+changes=0
+SECONDS=0
+while [ $changes -lt 2 ] && [ $SECONDS -lt 120 ]; do
+    now=$(listed_apps)
+    if [ "$now" != "$listed" ]; then
+        listed=$now
+        changes=$((changes + 1))
+        event "settings change $changes"
+    fi
+    sleep 0.2
+done
+if [ $changes = 2 ]; then
+    # Leaves time for TCP to try again.
+    sleep 5
+    leaked=$(($(leaks) - before))
+    echo "$([ $leaked = 0 ] && echo "OK  " || echo FAIL) settings: $leaked packets leaked"
+    "$probe" tor || "$probe" tor || die "Tor does not work after the settings changed"
+else
+    echo "SKIP settings: the list did not change twice"
+fi
+
 for ((i = 1; i <= crashes; i++)); do
     old=$(extension)
     before=$(leaks)
     SECONDS=0
     kill -9 $old || die "could not kill the Tor extension"
-    echo "$(date +%T) crash $i" >>"$out/crashes"
+    event "crash $i"
     until "$probe" tor; do
         [ $SECONDS -lt 120 ] || die "Tor is not back 2 minutes after crash $i"
         sleep 1
