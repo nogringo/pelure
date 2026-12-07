@@ -38,7 +38,7 @@ pgrep -xq Pelure || die "Pelure is not running"
 sudo -H -u "$SUDO_USER" sh -ec "
     mkdir -p $app/MacOS
     plutil -create xml1 $app/Info.plist
-    plutil -insert CFBundleIdentifier -string org.pelure.leakprobe $app/Info.plist
+    plutil -insert CFBundleIdentifier -string io.github.nogringo.leakprobe $app/Info.plist
     swiftc -O -swift-version 5 -target arm64-apple-macos15.0 Tests/leak/main.swift -o $probe
 " || die "could not build LeakProbe"
 

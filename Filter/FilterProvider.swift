@@ -2,7 +2,7 @@ import Network
 import NetworkExtension
 import OSLog
 
-let log = Logger(subsystem: "org.pelure.app", category: "filter")
+let log = Logger(subsystem: "io.github.nogringo.pelure", category: "filter")
 
 /// Kill switch. Lets the apps that must use Tor reach the Internet only while the Tor extension, a separate
 /// process, confirms that it is routing them.

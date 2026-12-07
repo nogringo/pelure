@@ -30,9 +30,9 @@ check("all: an excluded VPN's system extension is direct",
       route(all, "/Library/SystemExtensions/X/ch.protonvpn.mac.WireGuard-Extension.systemextension/Contents/MacOS/x") == .direct)
 check("all: so is its privileged helper", route(all, "/Library/PrivilegedHelperTools/ch.protonvpn.mac.helper") == .direct)
 check("all: but not another vendor's", route(all, "/Library/PrivilegedHelperTools/ch.protonvpn.macro") != .direct)
-check("all: a forged identifier does not help", ["ch.protonvpn.mac", "ch.protonvpn.mac.x", "J6S6Q257EK.ch.protonvpn.mac.x", "org.pelure.app", "org.pelure.app.x"]
+check("all: a forged identifier does not help", ["ch.protonvpn.mac", "ch.protonvpn.mac.x", "J6S6Q257EK.ch.protonvpn.mac.x", "io.github.nogringo.pelure", "io.github.nogringo.pelure.x"]
     .allSatisfy { route(all, "/tmp/x", id: $0) == .tor(circuit: "/tmp/x") && route(all, nil, id: $0) != .direct })
-check("all: nor does a lookalike folder", ["/tmp/Library/SystemExtensions/X/org.pelure.app.extension.systemextension/x", "/tmp/org.pelure.app.x"]
+check("all: nor does a lookalike folder", ["/tmp/Library/SystemExtensions/X/io.github.nogringo.pelure.extension.systemextension/x", "/tmp/io.github.nogringo.pelure.x"]
     .allSatisfy { route(all, $0) != .direct })
 check("all: a similar name is not excluded", route(all, "/Applications/Visual Studio Code.app2/x") != .direct)
 check("all: macOS services are told apart", route(all, "/usr/libexec/timed") == .systemService(circuit: "/usr/libexec/timed"))
@@ -41,12 +41,12 @@ check("all: web views belong to their app",
           == .tor(circuit: "/Applications/A.app"))
 check("all: the data volume is not macOS", route(all, "/System/Volumes/Data/x") == .tor(circuit: "/System/Volumes/Data/x"))
 check("Tor's own connections are direct", [all, chosen].allSatisfy {
-    route($0, "/Library/SystemExtensions/X/org.pelure.app.extension.systemextension/Contents/MacOS/org.pelure.app.extension") == .direct
+    route($0, "/Library/SystemExtensions/X/io.github.nogringo.pelure.extension.systemextension/Contents/MacOS/io.github.nogringo.pelure.extension") == .direct
 })
 check("chosen: a chosen app uses Tor", route(chosen, firefox + "/Contents/MacOS/firefox") == .tor(circuit: firefox))
 check("chosen: an identifier is enough to use Tor", route(chosen, "/tmp/x", id: "43AQ936H96.org.mozilla.firefox.x") == .tor(circuit: firefox))
 check("chosen: a forged identifier does not free a chosen app's command",
-      route(chosen, "/tmp/x", from: firefox + "/Contents/MacOS/firefox", id: "org.pelure.app.x") == .tor(circuit: firefox))
+      route(chosen, "/tmp/x", from: firefox + "/Contents/MacOS/firefox", id: "io.github.nogringo.pelure.x") == .tor(circuit: firefox))
 check("chosen: others are direct", route(chosen, "/usr/bin/curl") == .direct && route(chosen, nil) == .direct)
 
 func settings(_ mode: RoutingPolicy.Mode, chosen apps: [AppRule]) -> RoutingPolicy {

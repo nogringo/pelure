@@ -27,7 +27,7 @@ xcodegen
 xcodebuild -project Pelure.xcodeproj -scheme Pelure -derivedDataPath build -allowProvisioningUpdates DEVELOPMENT_TEAM=<team> build
 ```
 
-This registers the app's three bundle identifiers with your team. Identifiers are unique across Apple Developer accounts, so replace `org.pelure.app` in `project.yml` with your own first.
+This registers the app's three bundle identifiers with your team. Identifiers are unique across Apple Developer accounts, so replace `io.github.nogringo.pelure` in `project.yml` with your own first.
 
 Copy `build/Build/Products/Debug/Pelure.app` to `/Applications` before launching it: macOS refuses to load system extensions from anywhere else.
 

@@ -3,7 +3,7 @@
 # Pelure must be on, with "All apps" selected, and open at login.
 # Usage: sudo Tests/boot.sh, restart the Mac and log in, then sudo Tests/boot.sh again for the result.
 # To give up before restarting: sudo Tests/boot.sh cancel
-name=org.pelure.boottest
+name=io.github.nogringo.boottest
 # launchd cannot read the Desktop or Documents folders.
 dir=/Library/$name
 plist=/Library/LaunchDaemons/$name.plist
@@ -58,7 +58,7 @@ prepare() {
     sudo -H -u "$SUDO_USER" sh -ec "
         mkdir -p $app/MacOS
         plutil -create xml1 $app/Info.plist
-        plutil -insert CFBundleIdentifier -string org.pelure.leakprobe $app/Info.plist
+        plutil -insert CFBundleIdentifier -string io.github.nogringo.leakprobe $app/Info.plist
         swiftc -O -swift-version 5 -target arm64-apple-macos15.0 Tests/leak/main.swift -o $app/MacOS/LeakProbe
     " || die "could not build LeakProbe"
     trap 'remove; exit 1' INT TERM

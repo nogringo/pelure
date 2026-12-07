@@ -3,7 +3,7 @@ import Network
 import NetworkExtension
 import OSLog
 
-let log = Logger(subsystem: "org.pelure.app", category: "extension")
+let log = Logger(subsystem: "io.github.nogringo.pelure", category: "extension")
 
 /// State shared by the two providers, which run in the same process.
 final class Router: @unchecked Sendable {

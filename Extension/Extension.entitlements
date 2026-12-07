@@ -11,7 +11,7 @@
 	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>$(TeamIdentifierPrefix)org.pelure.app</string>
+		<string>$(TeamIdentifierPrefix)io.github.nogringo.pelure</string>
 	</array>
 	<key>com.apple.security.network.client</key>
 	<true/>

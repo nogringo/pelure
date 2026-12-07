@@ -9,7 +9,7 @@ enum Route: Equatable {
 }
 
 extension RoutingPolicy {
-    private static let pelure = Bundle.main.bundleIdentifier.map { ($0 as NSString).deletingPathExtension } ?? "org.pelure.app"
+    private static let pelure = Bundle.main.bundleIdentifier.map { ($0 as NSString).deletingPathExtension } ?? "io.github.nogringo.pelure"
 
     /// Anything that cannot be identified goes through Tor in `allApps` mode. A signing identifier is easy to
     /// forge, so it can send a program through Tor but never let it connect directly.

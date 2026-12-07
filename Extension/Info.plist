@@ -25,7 +25,7 @@
 	<key>NetworkExtension</key>
 	<dict>
 		<key>NEMachServiceName</key>
-		<string>$(TeamIdentifierPrefix)org.pelure.app.extension.$(CURRENT_PROJECT_VERSION)</string>
+		<string>$(TeamIdentifierPrefix)io.github.nogringo.pelure.extension.$(CURRENT_PROJECT_VERSION)</string>
 		<key>NEProviderClasses</key>
 		<dict>
 			<key>com.apple.networkextension.app-proxy</key>
@@ -35,6 +35,6 @@
 		</dict>
 	</dict>
 	<key>ProxyMachServiceName</key>
-	<string>$(TeamIdentifierPrefix)org.pelure.app.extension.$(CURRENT_PROJECT_VERSION)</string>
+	<string>$(TeamIdentifierPrefix)io.github.nogringo.pelure.extension.$(CURRENT_PROJECT_VERSION)</string>
 </dict>
 </plist>

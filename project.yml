@@ -1,7 +1,7 @@
 name: Pelure
 options:
   developmentLanguage: en
-  bundleIdPrefix: org.pelure
+  bundleIdPrefix: io.github.nogringo
   deploymentTarget:
     macOS: "15.0"
 settings:
@@ -24,7 +24,7 @@ targets:
       - target: PelureFilter
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: org.pelure.app
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.nogringo.pelure
     info:
       path: App/Info.plist
       properties:
@@ -37,7 +37,7 @@ targets:
       properties:
         com.apple.developer.system-extension.install: true
         com.apple.developer.networking.networkextension: [app-proxy-provider, dns-proxy, content-filter-provider]
-        com.apple.security.application-groups: [$(TeamIdentifierPrefix)org.pelure.app]
+        com.apple.security.application-groups: [$(TeamIdentifierPrefix)io.github.nogringo.pelure]
   PelureExtension:
     type: system-extension
     platform: macOS
@@ -51,7 +51,7 @@ targets:
             cargo build --release --target aarch64-apple-darwin --manifest-path "$SRCROOT/core/Cargo.toml"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: org.pelure.app.extension
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.nogringo.pelure.extension
         PRODUCT_NAME: $(PRODUCT_BUNDLE_IDENTIFIER)
         PRODUCT_MODULE_NAME: PelureExtension
         SWIFT_INCLUDE_PATHS: $(SRCROOT)/core/include
@@ -65,10 +65,10 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSSystemExtensionUsageDescription: Pelure routes your apps through the Tor network.
-        ProxyMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension.$(CURRENT_PROJECT_VERSION)
+        ProxyMachServiceName: $(TeamIdentifierPrefix)io.github.nogringo.pelure.extension.$(CURRENT_PROJECT_VERSION)
         NetworkExtension:
           # One name per build: during an update, macOS can register the new extension while the old one still owns its name.
-          NEMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension.$(CURRENT_PROJECT_VERSION)
+          NEMachServiceName: $(TeamIdentifierPrefix)io.github.nogringo.pelure.extension.$(CURRENT_PROJECT_VERSION)
           NEProviderClasses:
             com.apple.networkextension.app-proxy: $(PRODUCT_MODULE_NAME).TransparentProxyProvider
             com.apple.networkextension.dns-proxy: $(PRODUCT_MODULE_NAME).DNSProxyProvider
@@ -79,14 +79,14 @@ targets:
         com.apple.security.network.client: true
         com.apple.security.network.server: true
         com.apple.developer.networking.networkextension: [app-proxy-provider, dns-proxy]
-        com.apple.security.application-groups: [$(TeamIdentifierPrefix)org.pelure.app]
+        com.apple.security.application-groups: [$(TeamIdentifierPrefix)io.github.nogringo.pelure]
   PelureFilter:
     type: system-extension
     platform: macOS
     sources: [Filter, ExtensionShared, Shared]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: org.pelure.app.filter
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.nogringo.pelure.filter
         PRODUCT_NAME: $(PRODUCT_BUNDLE_IDENTIFIER)
         PRODUCT_MODULE_NAME: PelureFilter
     info:
@@ -97,9 +97,9 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSSystemExtensionUsageDescription: Blocks the apps that Pelure protects whenever Tor is not working.
-        ProxyMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension.$(CURRENT_PROJECT_VERSION)
+        ProxyMachServiceName: $(TeamIdentifierPrefix)io.github.nogringo.pelure.extension.$(CURRENT_PROJECT_VERSION)
         NetworkExtension:
-          NEMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.filter.$(CURRENT_PROJECT_VERSION)
+          NEMachServiceName: $(TeamIdentifierPrefix)io.github.nogringo.pelure.filter.$(CURRENT_PROJECT_VERSION)
           NEProviderClasses:
             com.apple.networkextension.app-proxy: $(PRODUCT_MODULE_NAME).BackupProxyProvider
             com.apple.networkextension.filter-data: $(PRODUCT_MODULE_NAME).FilterProvider
@@ -108,4 +108,4 @@ targets:
       properties:
         com.apple.security.app-sandbox: true
         com.apple.developer.networking.networkextension: [app-proxy-provider, content-filter-provider]
-        com.apple.security.application-groups: [$(TeamIdentifierPrefix)org.pelure.app]
+        com.apple.security.application-groups: [$(TeamIdentifierPrefix)io.github.nogringo.pelure]
