@@ -41,6 +41,24 @@ if CommandLine.arguments.dropFirst(2).first == "cold-start" {
     check("exit is stable from a cold start", Set(seen).count == 1, seen.joined(separator: " "))
     exit(failures == 0 ? 0 : 1)
 }
+if CommandLine.arguments.dropFirst(2).first == "sites" {
+    let sites = CommandLine.arguments.dropFirst(3)
+    let began = Date()
+    let errors = await withTaskGroup(of: String?.self) { group in
+        for (index, site) in sites.enumerated() {
+            group.addTask {
+                do {
+                    try await Tor.connect(app: "app.\(index % 8)", host: site, port: 443).close()
+                    return nil
+                } catch { return "\(site): \(error.localizedDescription)" }
+            }
+        }
+        return await group.reduce(into: [String]()) { if let error = $1 { $0.append(error) } }
+    }
+    print("\(sites.count - errors.count)/\(sites.count) connected in \(Int(Date().timeIntervalSince(began)))s", errors)
+    print(String(decoding: Tor.statusJSON() ?? Data(), as: UTF8.self))
+    exit(0)
+}
 let began = Date()
 let a = try await exitIP(app: "app.a")
 print(String(format: "bootstrap + first request: %.1fs", Date().timeIntervalSince(began)))

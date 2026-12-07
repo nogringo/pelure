@@ -76,7 +76,7 @@ final class TransparentProxyProvider: NETransparentProxyProvider, NEAppProxyUDPF
             stream = try await Tor.connect(app: app, host: host, port: port)
             try await flow.open(withLocalFlowEndpoint: nil)
         } catch {
-            log.error("\(app, privacy: .public): \(error.localizedDescription, privacy: .private)")
+            log.error("\(app, privacy: .public): \(error.localizedDescription, privacy: .public)")
             return flow.refuse()
         }
 

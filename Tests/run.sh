@@ -1,6 +1,6 @@
 #!/bin/sh
 # Exercises the Tor engine on the live network, without the system extension.
-# Usage: Tests/run.sh [cold-start]
+# Usage: Tests/run.sh [cold-start | sites <host>...]
 set -e
 cd "$(dirname "$0")/.."
 out="${TMPDIR:-/tmp}/pelure-test"

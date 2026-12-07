@@ -1,8 +1,10 @@
 use std::collections::HashMap;
+use std::future::Future;
 use std::net::{IpAddr, Ipv4Addr};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use arti_client::config::TorClientConfigBuilder;
 use arti_client::{DataStream, DormantMode, ErrorKind, HasKind, IsolationToken, StreamPrefs, TorClient};
 use tor_rtcompat::PreferredRuntime;
@@ -10,12 +12,15 @@ use tor_rtcompat::PreferredRuntime;
 use crate::dns::{self, Query};
 
 const DNS_TTL: u32 = 60;
+const MAX_ATTEMPTS: usize = 3;
 
 pub struct Engine {
     client: Arc<TorClient<PreferredRuntime>>,
-    isolation: Mutex<HashMap<String, IsolationToken>>,
+    isolation: Mutex<HashMap<String, [IsolationToken; MAX_ATTEMPTS]>>,
     streams: Mutex<HashMap<String, usize>>,
     onions: Mutex<OnionMap>,
+    recovered: AtomicUsize,
+    failed: AtomicUsize,
 }
 
 impl Engine {
@@ -35,6 +40,8 @@ impl Engine {
             isolation: Default::default(),
             streams: Default::default(),
             onions: Default::default(),
+            recovered: Default::default(),
+            failed: Default::default(),
         }))
     }
 
@@ -55,6 +62,8 @@ impl Engine {
             "ready": status.ready_for_traffic(),
             "blocked": status.blocked().map(|b| b.to_string()),
             "streams": *self.streams.lock().unwrap(),
+            "recovered": self.recovered.load(Ordering::Relaxed),
+            "failed": self.failed.load(Ordering::Relaxed),
         })
     }
 
@@ -62,16 +71,36 @@ impl Engine {
         self.isolation.lock().unwrap().remove(app);
     }
 
-    fn prefs(&self, app: &str) -> StreamPrefs {
-        let token = *self
+    /// Each attempt has its own circuit, reused by the app's later retries: a failing site does
+    /// not change the exit IP the app uses everywhere else.
+    fn prefs(&self, app: &str, attempt: usize) -> StreamPrefs {
+        let tokens = *self
             .isolation
             .lock()
             .unwrap()
             .entry(app.to_owned())
-            .or_insert_with(IsolationToken::new);
+            .or_insert_with(|| std::array::from_fn(|_| IsolationToken::new()));
         let mut prefs = StreamPrefs::new();
-        prefs.set_isolation(token);
+        prefs.set_isolation(tokens[attempt]);
         prefs
+    }
+
+    async fn with_retries<T, F>(&self, app: &str, attempt_with: impl Fn(StreamPrefs) -> F) -> arti_client::Result<T>
+    where
+        F: Future<Output = arti_client::Result<T>>,
+    {
+        let mut attempt = 0;
+        loop {
+            let result = attempt_with(self.prefs(app, attempt)).await;
+            attempt += 1;
+            match &result {
+                Ok(_) if attempt > 1 => self.recovered.fetch_add(1, Ordering::Relaxed),
+                Err(e) if attempt < MAX_ATTEMPTS && another_exit_may_help(e.kind()) => continue,
+                Err(_) => self.failed.fetch_add(1, Ordering::Relaxed),
+                Ok(_) => 0,
+            };
+            return result;
+        }
     }
 
     pub async fn connect(self: &Arc<Self>, app: &str, host: &str, port: u16) -> Result<(DataStream, StreamGuard)> {
@@ -82,10 +111,13 @@ impl Engine {
             }
             _ => host.to_owned(),
         };
+        let target = &target;
         let stream = self
-            .client
-            .connect_with_prefs((target, port), &self.prefs(app))
-            .await?;
+            .with_retries(app, |prefs| async move {
+                self.client.connect_with_prefs((target.as_str(), port), &prefs).await
+            })
+            .await
+            .map_err(|e| anyhow!("{:?}", e.kind()))?;
         Ok((stream, guard))
     }
 
@@ -103,7 +135,11 @@ impl Engine {
                 None => query.reply(dns::SERVFAIL, &[], 0),
             });
         }
-        Ok(match self.client.resolve_with_prefs(&query.name, &self.prefs(app)).await {
+        let name = &query.name;
+        let resolved = self
+            .with_retries(app, |prefs| async move { self.client.resolve_with_prefs(name, &prefs).await })
+            .await;
+        Ok(match resolved {
             Ok(addrs) => {
                 let v4: Vec<Ipv4Addr> = addrs
                     .into_iter()
@@ -118,6 +154,27 @@ impl Engine {
             Err(_) => query.reply(dns::SERVFAIL, &[], 0),
         })
     }
+}
+
+/// False when the answer comes from the destination itself, such as a refused connection.
+fn another_exit_may_help(kind: ErrorKind) -> bool {
+    use ErrorKind::*;
+    matches!(
+        kind,
+        RemoteNetworkTimeout
+            | ExitTimeout
+            | ExitPolicyRejected
+            | RemoteHostResolutionFailed
+            | RemoteNetworkFailed
+            | RemoteStreamError
+            | RemoteStreamReset
+            | RemoteStreamClosed
+            | CircuitCollapse
+            | CircuitRefused
+            | RelayTooBusy
+            | TorNetworkTimeout
+            | TransientFailure
+    )
 }
 
 /// Counts a stream against its app for as long as it lives.
