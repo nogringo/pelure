@@ -302,8 +302,17 @@ final class TunnelModel {
         try await filter.saveToPreferences()
     }
 
-    private func send(_ request: ProviderRequest) async -> Data? {
-        guard let session = manager?.connection as? NETunnelProviderSession,
+    private func engineStatus() async -> EngineStatus? {
+        await send(.status).flatMap { try? JSONDecoder().decode(EngineStatus.self, from: $0) }
+    }
+
+    private func killSwitchIsOpen() async -> Bool? {
+        guard let backupManager else { return nil }
+        return await send(.status, to: backupManager).flatMap { try? JSONDecoder().decode(Bool.self, from: $0) }
+    }
+
+    private func send(_ request: ProviderRequest, to target: NETransparentProxyManager? = nil) async -> Data? {
+        guard let session = (target ?? manager)?.connection as? NETunnelProviderSession,
               let message = try? JSONEncoder().encode(request) else { return nil }
         return await withCheckedContinuation { continuation in
             var pending: CheckedContinuation<Data?, Never>? = continuation
@@ -360,21 +369,43 @@ final class TunnelModel {
                 } else if extensionsCurrent {
                     try? await startBackupProxy()
                 }
-                if connection == .connected, let data = await send(.status), !Task.isCancelled,
-                   let status = try? JSONDecoder().decode(EngineStatus.self, from: data) {
-                    let current = status.build == Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
-                    let routing = status.routing == true
-                    if current, !routing { probeRouting() }
-                    phase = !current ? .outdated : status.ready && routing ? .connected : .connecting(status.progress)
-                    streams = current ? status.streams : [:]
-                    if current, !extensionsCurrent {
-                        extensionsCurrent = true
-                        await applyPolicy()
-                    }
-                    error = status.ready ? nil : status.blocked.map { String(localized: "Tor seems to be blocked: \($0)") }
-                }
+                if connection == .connected { await refresh() }
                 try? await Task.sleep(for: .seconds(1))
             }
+        }
+    }
+
+    private func refresh() async {
+        let status = await engineStatus()
+        let current = status?.build == Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        let routing = status?.routing == true
+        let open = current && routing ? await killSwitchIsOpen() : nil
+        guard !Task.isCancelled else { return }
+        guard let status else {
+            // Without an answer from the Tor extension, the kill switch blocks the apps too.
+            phase = .blocked
+            streams = [:]
+            return
+        }
+        if current, !routing { probeRouting() }
+        if !current {
+            phase = .outdated
+        } else if open == false {
+            phase = .blocked
+        } else {
+            phase = status.ready && open == true ? .connected : .connecting(status.progress)
+        }
+        streams = current ? status.streams : [:]
+        if current, !extensionsCurrent {
+            extensionsCurrent = true
+            await applyPolicy()
+        }
+        error = if open == false {
+            String(localized: "The kill switch cannot reach Tor, so it blocks your apps. Click the onion twice. If that does not help, restart your Mac.")
+        } else if status.ready {
+            nil
+        } else {
+            status.blocked.map { String(localized: "Tor seems to be blocked: \($0)") }
         }
     }
 }

@@ -16,6 +16,12 @@ final class BackupProxyProvider: NETransparentProxyProvider, NEAppProxyUDPFlowHa
 
     override func stopProxy(with reason: NEProviderStopReason) async {}
 
+    /// Tells the app whether the kill switch is open.
+    override func handleAppMessage(_ message: Data) async -> Data? {
+        let open = await KillSwitch.shared.proxy.isRouting()
+        return try? JSONEncoder().encode(open)
+    }
+
     override func handleNewFlow(_ flow: NEAppProxyFlow) -> Bool {
         refuseUnlessRouting(flow, to: (flow as? NEAppProxyTCPFlow)?.remoteFlowEndpoint)
     }

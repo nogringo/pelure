@@ -401,6 +401,16 @@
         }
       }
     },
+    "The kill switch cannot reach Tor, so it blocks your apps. Click the onion twice. If that does not help, restart your Mac.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le coupe-circuit ne peut pas joindre Tor et bloque tes apps. Clique deux fois sur l’oignon. Si ça ne suffit pas, redémarre ton Mac."
+          }
+        }
+      }
+    },
     "The previous version is still running. Quit your apps, then click the onion twice to turn Pelure off and on.": {
       "localizations": {
         "fr": {
