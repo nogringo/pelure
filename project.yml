@@ -10,7 +10,7 @@ settings:
     SWIFT_EMIT_LOC_STRINGS: YES
     ARCHS: arm64
     MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "8"
+    CURRENT_PROJECT_VERSION: "11"
     ENABLE_HARDENED_RUNTIME: YES
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: NO
@@ -65,9 +65,10 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSSystemExtensionUsageDescription: Pelure routes your apps through the Tor network.
-        ProxyMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension
+        ProxyMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension.$(CURRENT_PROJECT_VERSION)
         NetworkExtension:
-          NEMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension
+          # One name per build: during an update, macOS can register the new extension while the old one still owns its name.
+          NEMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension.$(CURRENT_PROJECT_VERSION)
           NEProviderClasses:
             com.apple.networkextension.app-proxy: $(PRODUCT_MODULE_NAME).TransparentProxyProvider
             com.apple.networkextension.dns-proxy: $(PRODUCT_MODULE_NAME).DNSProxyProvider
@@ -96,9 +97,9 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSSystemExtensionUsageDescription: Blocks the apps that Pelure protects whenever Tor is not working.
-        ProxyMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension
+        ProxyMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension.$(CURRENT_PROJECT_VERSION)
         NetworkExtension:
-          NEMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.filter
+          NEMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.filter.$(CURRENT_PROJECT_VERSION)
           NEProviderClasses:
             com.apple.networkextension.filter-data: $(PRODUCT_MODULE_NAME).FilterProvider
     entitlements:

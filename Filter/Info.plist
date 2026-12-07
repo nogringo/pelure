@@ -25,7 +25,7 @@
 	<key>NetworkExtension</key>
 	<dict>
 		<key>NEMachServiceName</key>
-		<string>$(TeamIdentifierPrefix)org.pelure.app.filter</string>
+		<string>$(TeamIdentifierPrefix)org.pelure.app.filter.$(CURRENT_PROJECT_VERSION)</string>
 		<key>NEProviderClasses</key>
 		<dict>
 			<key>com.apple.networkextension.filter-data</key>
@@ -33,6 +33,6 @@
 		</dict>
 	</dict>
 	<key>ProxyMachServiceName</key>
-	<string>$(TeamIdentifierPrefix)org.pelure.app.extension</string>
+	<string>$(TeamIdentifierPrefix)org.pelure.app.extension.$(CURRENT_PROJECT_VERSION)</string>
 </dict>
 </plist>
