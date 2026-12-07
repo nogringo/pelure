@@ -38,6 +38,13 @@ check("Pelure itself is direct", [all, chosen].allSatisfy { route($0, "/Library/
 check("chosen: a chosen app uses Tor", route(chosen, firefox + "/Contents/MacOS/firefox") == .tor(circuit: firefox))
 check("chosen: others are direct", route(chosen, "/usr/bin/curl") == .direct && route(chosen, nil) == .direct)
 
+func settings(_ mode: RoutingPolicy.Mode, chosen apps: [AppRule]) -> RoutingPolicy {
+    RoutingPolicy(mode: mode, excludedApps: all.apps, chosenApps: apps)
+}
+check("chosen: without any app, all apps mode stays in force", settings(.chosenApps, chosen: []) == all)
+check("chosen: takes effect with the first app", settings(.chosenApps, chosen: chosen.apps) == chosen)
+check("all: ignores the chosen apps", settings(.allApps, chosen: chosen.apps) == all)
+
 check("Apple names", ["apple.com", "GDMF.apple.com.", "p1-imap.mail.me.com"].allSatisfy { AppleNetwork.contains(name: $0) })
 check("other names", !["notapple.com", "apple.com.evil.org", "some.com", ""].contains { AppleNetwork.contains(name: $0) })
 func apple(_ host: String) -> Bool { AppleNetwork.contains(name: nil, endpoint: .hostPort(host: .init(host), port: 443)) }

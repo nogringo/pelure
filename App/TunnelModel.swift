@@ -61,7 +61,7 @@ final class TunnelModel {
     var canTurnOn: Bool { mode == .allApps || !chosenApps.isEmpty }
 
     private var policy: RoutingPolicy {
-        RoutingPolicy(mode: mode, apps: mode == .allApps ? excludedApps : chosenApps)
+        RoutingPolicy(mode: mode, excludedApps: excludedApps, chosenApps: chosenApps)
     }
 
     /// Apps that used Tor since it was turned on, without macOS services.
@@ -109,7 +109,12 @@ final class TunnelModel {
 
     func remove(_ app: AppRule) async {
         if mode == .allApps { excludedApps.removeAll { $0.id == app.id } } else { chosenApps.removeAll { $0.id == app.id } }
-        await policyChanged()
+        if !canTurnOn, phase != .off, phase != .stopping {
+            savePreferences()
+            await disconnect()
+        } else {
+            await policyChanged()
+        }
     }
 
     func setMode(_ mode: RoutingPolicy.Mode) async {
@@ -118,7 +123,7 @@ final class TunnelModel {
     }
 
     private func append(_ app: AppRule) {
-        guard !policy.apps.contains(where: { $0.id == app.id }) else { return }
+        guard !(mode == .allApps ? excludedApps : chosenApps).contains(where: { $0.id == app.id }) else { return }
         if mode == .allApps { excludedApps.append(app) } else { chosenApps.append(app) }
     }
 
@@ -138,7 +143,7 @@ final class TunnelModel {
                 opensAtLogin = true
             }
         } catch is CancellationError {
-            // Turned off while waiting for permission.
+            // Turned off while connecting.
         } catch {
             self.error = error.localizedDescription
             await disconnect()
@@ -148,14 +153,21 @@ final class TunnelModel {
     private func startProxies() async throws {
         if !extensionsCurrent {
             try await installer.activateAll { [weak self] in self?.phase = .needsApproval }
-            if phase == .off || phase == .stopping { throw CancellationError() }
+            try checkNotTurnedOff()
             if phase == .needsApproval { phase = .connecting(0) }
             extensionsCurrent = true
             // The kill switch goes first, so the apps stay blocked until the proxy routes them.
             try await setKillSwitch(enabled: true)
         }
         try await setDNSProxy(enabled: true)
-        try await saveManager().connection.startVPNTunnel()
+        let connection = try await saveManager().connection
+        try checkNotTurnedOff()
+        try connection.startVPNTunnel()
+    }
+
+    /// Keeps a pending change from enabling anything again after Pelure is turned off.
+    private func checkNotTurnedOff() throws {
+        if phase == .off || phase == .stopping { throw CancellationError() }
     }
 
     private func disconnect() async {
@@ -170,10 +182,14 @@ final class TunnelModel {
         phase = .off
     }
 
-    private func policyChanged() async {
+    private func savePreferences() {
         UserDefaults.standard.set(mode.rawValue, forKey: modeKey)
         UserDefaults.standard.set(try? JSONEncoder().encode(excludedApps), forKey: excludedAppsKey)
         UserDefaults.standard.set(try? JSONEncoder().encode(chosenApps), forKey: chosenAppsKey)
+    }
+
+    private func policyChanged() async {
+        savePreferences()
         if phase != .off, phase != .outdated { await applyPolicy() }
     }
 
@@ -183,6 +199,7 @@ final class TunnelModel {
             try await setKillSwitch(enabled: true)
             _ = try await saveManager()
             try await setDNSProxy(enabled: true)
+        } catch is CancellationError {
         } catch { self.error = error.localizedDescription }
     }
 
@@ -206,6 +223,7 @@ final class TunnelModel {
         try await dns.loadFromPreferences()
         guard enabled || dns.isEnabled else { return }
         if enabled {
+            try checkNotTurnedOff()
             let configuration = NEDNSProxyProviderProtocol()
             configuration.providerBundleIdentifier = ExtensionInstaller.proxy
             configuration.providerConfiguration = policy.configuration
@@ -221,6 +239,7 @@ final class TunnelModel {
         try await filter.loadFromPreferences()
         guard enabled || filter.isEnabled else { return }
         if enabled {
+            try checkNotTurnedOff()
             let configuration = NEFilterProviderConfiguration()
             configuration.filterSockets = true
             configuration.filterDataProviderBundleIdentifier = ExtensionInstaller.filter

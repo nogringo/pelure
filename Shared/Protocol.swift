@@ -33,6 +33,17 @@ struct RoutingPolicy: Codable, Equatable {
     }
 }
 
+extension RoutingPolicy {
+    /// An empty `chosenApps` list would send everything direct, so `allApps` stays in force until it has an app.
+    init(mode: Mode, excludedApps: [AppRule], chosenApps: [AppRule]) {
+        if mode == .chosenApps, !chosenApps.isEmpty {
+            self.init(mode: .chosenApps, apps: chosenApps)
+        } else {
+            self.init(mode: .allApps, apps: excludedApps)
+        }
+    }
+}
+
 enum SystemService {
     /// Folders that only macOS itself can write to. Apple's apps live elsewhere.
     static func contains(_ path: String) -> Bool {

@@ -57,6 +57,8 @@ struct ContentView: View {
         case .off: String(localized: "Click the onion to route these apps through Tor. For now, they connect directly.")
         case .needsApproval: String(localized: "Allow the Pelure extensions in System Settings > General > Login Items & Extensions.")
         case let .connecting(progress): String(localized: "\(Int(progress * 100))%. Apps are waiting for Tor.")
+        case .connected where !model.canTurnOn:
+            String(localized: "Add an app to switch. Until then, All apps mode stays active.")
         case .connected: String(localized: "Relaunch apps that were already open: their old connections stay direct.")
         case .blocked: String(localized: "Tor stopped and Pelure is restarting it. Until then, the apps it protects have no Internet access.")
         case .outdated: String(localized: "The previous version is still running. Quit your apps, then click the onion twice to turn Pelure off and on.")

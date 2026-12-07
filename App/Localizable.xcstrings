@@ -71,6 +71,16 @@
         }
       }
     },
+    "Add an app to switch. Until then, All apps mode stays active.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoute une app pour changer de mode. D’ici là, le mode Toutes les apps reste actif."
+          }
+        }
+      }
+    },
     "All apps": {
       "localizations": {
         "fr": {
