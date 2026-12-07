@@ -1,6 +1,7 @@
 import AppKit
 import NetworkExtension
 import Observation
+import ServiceManagement
 
 @MainActor @Observable
 final class TunnelModel {
@@ -28,6 +29,18 @@ final class TunnelModel {
     private var manager: NETransparentProxyManager?
     private var polling: Task<Void, Never>?
     private let appsKey = "apps"
+    private let loginItemOfferedKey = "loginItemOffered"
+
+    var opensAtLogin = SMAppService.mainApp.status == .enabled {
+        didSet {
+            guard opensAtLogin != oldValue else { return }
+            do {
+                if opensAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
 
     init() {
         if let data = UserDefaults.standard.data(forKey: appsKey) {
@@ -42,7 +55,7 @@ final class TunnelModel {
         let running = [.connected, .connecting, .reasserting].contains(manager?.connection.status)
         // An enabled kill switch means Pelure was never turned off: after a crash or a reboot, resume.
         if running || NEFilterManager.shared().isEnabled {
-            poll()
+            poll(lastStart: .distantPast)
         } else {
             try? await setDNSProxy(enabled: false)
         }
@@ -80,7 +93,11 @@ final class TunnelModel {
             // The kill switch goes first, so the apps stay blocked until the proxy routes them.
             try await setKillSwitch(enabled: true)
             try await startProxies()
-            poll()
+            poll(lastStart: Date())
+            if !UserDefaults.standard.bool(forKey: loginItemOfferedKey) {
+                UserDefaults.standard.set(true, forKey: loginItemOfferedKey)
+                opensAtLogin = true
+            }
         } catch {
             self.error = error.localizedDescription
             await disconnect()
@@ -183,10 +200,10 @@ final class TunnelModel {
         }
     }
 
-    private func poll() {
+    private func poll(lastStart: Date) {
         polling?.cancel()
         phase = .connecting(0)
-        var lastStart = Date()
+        var lastStart = lastStart
         polling = Task {
             while !Task.isCancelled {
                 let connection = manager?.connection.status

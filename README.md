@@ -22,7 +22,8 @@ xcodebuild -project Pelure.xcodeproj -scheme Pelure -derivedDataPath build -allo
 ## Limites connues
 
 - Le coupe-circuit ne protège pas si sa propre extension plante, ni pendant une mise à jour des extensions.
-- Après un redémarrage du Mac, les apps choisies doivent rester bloquées jusqu'à l'ouverture de Pelure, qui relance Tor.
+- Après un redémarrage du Mac, les apps choisies doivent rester bloquées jusqu'à ce que Pelure, lancée à l'ouverture de session, relance Tor. Pas encore testé.
+- Certains sites bloquent Tor et restent inaccessibles, même après les trois tentatives sur des circuits différents.
 - Les connexions ouvertes avant l'activation restent directes : relancer l'app concernée.
 - L'UDP des apps choisies est bloqué (QUIC, appels audio et vidéo), car Tor ne transporte que le TCP.
 - Le réseau local reste accessible en direct.
