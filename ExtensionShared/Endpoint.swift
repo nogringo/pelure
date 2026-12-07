@@ -14,6 +14,8 @@ extension Network.NWEndpoint {
         }
     }
 
+    var isRoutingProbe: Bool { hostAndPort?.host == RoutingProbe.address }
+
     /// Loopback, private, shared (RFC 6598), link-local and multicast destinations, which Tor cannot reach.
     var isLocal: Bool {
         guard case let .hostPort(host, _) = self else { return false }

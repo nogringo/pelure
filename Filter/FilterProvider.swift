@@ -27,6 +27,7 @@ final class FilterProvider: NEFilterDataProvider {
 
     override func handleNewFlow(_ flow: NEFilterFlow) -> NEFilterNewFlowVerdict {
         let socket = flow as? NEFilterSocketFlow
+        if socket?.remoteFlowEndpoint?.isRoutingProbe == true { return .allow() }
         guard let circuit = circuit(for: flow, socket), !staysOnLocalNetwork(socket) else { return .allow() }
         // The proxy never sees anything else, such as pings.
         if let socket, ![IPPROTO_TCP, IPPROTO_UDP].contains(socket.socketProtocol) { return .drop() }

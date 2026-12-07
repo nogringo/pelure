@@ -11,7 +11,7 @@ This is a prototype. Do not rely on it if being identified would put you at risk
 
 - [core/](core/): the Tor engine, written in Rust on top of Arti and exposed to Swift through a small C interface. A failed connection is retried on another circuit, up to three attempts.
 - [Extension/](Extension/): a system extension with two providers. A transparent proxy carries TCP traffic and answers DNS lookups for the apps that use Tor. A DNS proxy handles the remaining lookups and forwards those of direct apps to their usual resolver.
-- [Filter/](Filter/): the kill switch, in a second, independent system extension. An app that must use Tor can reach the Internet only while the Tor extension confirms that it is routing traffic. No answer means the connection is blocked. Turning Pelure off by hand lifts the block.
+- [Filter/](Filter/): the kill switch, in a second, independent system extension. An app that must use Tor can reach the Internet only while the Tor extension confirms that it is routing traffic, which it does once macOS has handed it a first connection. No answer means the connection is blocked. Turning Pelure off by hand lifts the block.
 - [App/](App/): the SwiftUI window and menu bar item.
 - [ExtensionShared/Route.swift](ExtensionShared/Route.swift): the rules that decide what goes through Tor, shared by both extensions.
 - [Tests/run.sh](Tests/run.sh): exercises the engine on the live Tor network, without the extensions. `Tests/run.sh policy` checks the routing rules.

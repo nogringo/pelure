@@ -6,6 +6,8 @@ final class TransparentProxyProvider: NETransparentProxyProvider, NEAppProxyUDPF
         let configuration = (protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration
         try Router.shared.start(policy: RoutingPolicy.decode(configuration))
 
+        Router.shared.setProxyRunning(true)
+
         let settings = NETransparentProxyNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
         settings.includedNetworkRules = [
             NENetworkRule(
@@ -15,16 +17,14 @@ final class TransparentProxyProvider: NETransparentProxyProvider, NEAppProxyUDPF
         do {
             try await setTunnelNetworkSettings(settings)
         } catch {
+            Router.shared.setProxyRunning(false)
             Router.shared.stop()
             throw error
         }
-        // Leaves the kernel time to apply the rules before the kill switch lets apps connect.
-        try? await Task.sleep(for: .seconds(1))
-        Router.shared.setRouting(true)
     }
 
     override func stopProxy(with reason: NEProviderStopReason) async {
-        Router.shared.setRouting(false)
+        Router.shared.setProxyRunning(false)
         Router.shared.stop()
     }
 
@@ -39,7 +39,12 @@ final class TransparentProxyProvider: NETransparentProxyProvider, NEAppProxyUDPF
     }
 
     override func handleNewFlow(_ flow: NEAppProxyFlow) -> Bool {
+        Router.shared.connectionReceived()
         let endpoint = (flow as? NEAppProxyTCPFlow)?.remoteFlowEndpoint
+        if endpoint?.isRoutingProbe == true {
+            flow.refuse()
+            return true
+        }
         guard let circuit = Router.shared.circuit(for: flow, to: endpoint) else { return false }
         guard let flow = flow as? NEAppProxyTCPFlow else {
             flow.refuse()
@@ -57,6 +62,7 @@ final class TransparentProxyProvider: NETransparentProxyProvider, NEAppProxyUDPF
 
     /// Tor carries no UDP other than DNS lookups. Refusing the rest makes browsers fall back from QUIC to TCP.
     func handleNewUDPFlow(_ flow: NEAppProxyUDPFlow, initialRemoteFlowEndpoint remoteEndpoint: Network.NWEndpoint) -> Bool {
+        Router.shared.connectionReceived()
         guard let circuit = Router.shared.circuit(for: flow, to: remoteEndpoint) else { return false }
         if remoteEndpoint.hostAndPort?.port == 53 {
             Task { await flow.answerDNS(circuit: circuit) }

@@ -1,4 +1,5 @@
 import AppKit
+import Network
 import NetworkExtension
 import Observation
 import ServiceManagement
@@ -272,6 +273,15 @@ final class TunnelModel {
         }
     }
 
+    private func probeRouting() {
+        let connection = NWConnection(host: .init(RoutingProbe.address), port: 443, using: .tcp)
+        connection.start(queue: .main)
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            connection.cancel()
+        }
+    }
+
     private func poll(lastStart: Date) {
         polling?.cancel()
         phase = .connecting(0)
@@ -300,7 +310,9 @@ final class TunnelModel {
                 if connection == .connected, let data = await send(.status), !Task.isCancelled,
                    let status = try? JSONDecoder().decode(EngineStatus.self, from: data) {
                     let current = status.build == Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
-                    phase = !current ? .outdated : status.ready ? .connected : .connecting(status.progress)
+                    let routing = status.routing == true
+                    if current, !routing { probeRouting() }
+                    phase = !current ? .outdated : status.ready && routing ? .connected : .connecting(status.progress)
                     streams = current ? status.streams : [:]
                     if current, !extensionsCurrent {
                         extensionsCurrent = true

@@ -47,6 +47,12 @@ enum SystemService {
     }
 }
 
+/// The app connects here to check that macOS hands connections to the Tor extension, which refuses this one.
+/// The address is reserved for documentation (RFC 5737), so nobody receives the connection if it does go out.
+enum RoutingProbe {
+    static let address = "192.0.2.1"
+}
+
 enum ProviderRequest: Codable {
     case status
     case setPolicy(RoutingPolicy)
@@ -59,6 +65,8 @@ struct EngineStatus: Codable {
     var blocked: String?
     /// Open connections per circuit, including the apps that have none left.
     var streams: [String: Int]
+    /// Whether macOS hands connections to the extension, which is what opens the kill switch.
+    var routing: Bool?
     /// Build number of the running extension.
     var build: String?
 }

@@ -13,6 +13,7 @@ final class Router: @unchecked Sendable {
     private var policy = RoutingPolicy()
     private let identities = ProcessIdentityCache()
     private var users = 0
+    private var proxyRunning = false
     private var routing = false
 
     var isRouting: Bool { lock.withLock { routing } }
@@ -34,8 +35,16 @@ final class Router: @unchecked Sendable {
         if last { Tor.stop() }
     }
 
-    func setRouting(_ value: Bool) {
-        lock.withLock { routing = value }
+    func setProxyRunning(_ value: Bool) {
+        lock.withLock {
+            proxyRunning = value
+            routing = false
+        }
+    }
+
+    /// macOS does not say when the proxy rules take effect: a first connection proves that they have.
+    func connectionReceived() {
+        lock.withLock { routing = proxyRunning }
     }
 
     func setPolicy(_ value: RoutingPolicy) {
@@ -46,6 +55,7 @@ final class Router: @unchecked Sendable {
         guard let json = Tor.statusJSON(), var status = try? JSONDecoder().decode(EngineStatus.self, from: json) else {
             return nil
         }
+        status.routing = isRouting
         status.build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
         return try? JSONEncoder().encode(status)
     }
