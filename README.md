@@ -1,32 +1,38 @@
 # Pelure
 
-Prototype macOS de routage par app à travers Tor, inspiré de Tor VPN sur Android. Chaque app choisie a son propre circuit Tor, les autres gardent leur connexion normale. Pas pour un usage à risque.
+Per-app Tor routing for macOS, inspired by Tor VPN on Android. Each app you choose gets its own Tor circuit, and every other app keeps its normal connection.
 
-## Fonctionnement
+This is a prototype. Do not rely on it if being identified would put you at risk.
 
-- [core/](core/) : moteur Tor en Rust (Arti), exposé à Swift par une petite interface C.
-- [Extension/](Extension/) : extension système avec un proxy transparent (trafic TCP des apps choisies) et un proxy DNS (leurs requêtes DNS passent par Tor, celles des autres apps sont relayées à leur résolveur habituel).
-- [Filter/](Filter/) : coupe-circuit, dans une deuxième extension indépendante. Une app choisie n'accède à Internet que si l'extension Tor confirme qu'elle la route. Sans réponse, la connexion est bloquée. Désactiver Pelure à la main lève le blocage.
-- [App/](App/) : interface SwiftUI et menu dans la barre des menus.
-- [Tests/run.sh](Tests/run.sh) : teste le moteur sur le vrai réseau Tor, sans l'extension.
+## How it works
 
-## Compiler
+- [core/](core/): the Tor engine, written in Rust on top of Arti and exposed to Swift through a small C interface. A failed connection is retried on another circuit, up to three attempts.
+- [Extension/](Extension/): a system extension with two providers. A transparent proxy carries the chosen apps' TCP traffic. A DNS proxy answers their lookups through Tor and forwards everyone else's to their usual resolver.
+- [Filter/](Filter/): the kill switch, in a second, independent system extension. A chosen app can reach the Internet only while the Tor extension confirms that it is routing traffic. No answer means the connection is blocked. Turning Pelure off by hand lifts the block.
+- [App/](App/): the SwiftUI window and menu bar item.
+- [Tests/run.sh](Tests/run.sh): exercises the engine on the live Tor network, without the extensions.
 
-Il faut Xcode, Rust, XcodeGen et une équipe Apple Developer payante. L'app doit être lancée depuis `/Applications`, sinon macOS refuse l'extension.
+## Building
+
+You need an Apple silicon Mac running macOS 15 or later, Xcode, Rust, XcodeGen and a paid Apple Developer team.
 
 ```sh
 xcodegen
-xcodebuild -project Pelure.xcodeproj -scheme Pelure -derivedDataPath build -allowProvisioningUpdates DEVELOPMENT_TEAM=<équipe> build
+xcodebuild -project Pelure.xcodeproj -scheme Pelure -derivedDataPath build -allowProvisioningUpdates DEVELOPMENT_TEAM=<team> build
 ```
 
-## Limites connues
+This registers the app's three bundle identifiers with your team. Identifiers are unique across Apple Developer accounts, so replace `org.pelure.app` in `project.yml` with your own first.
 
-- Le coupe-circuit ne protège pas si sa propre extension plante, ni pendant une mise à jour des extensions.
-- Après un redémarrage du Mac, les apps choisies restent bloquées quelques secondes, jusqu'à ce que Pelure, lancée à l'ouverture de session, relance Tor. Si ce lancement est désactivé, elles restent bloquées jusqu'à l'ouverture de Pelure.
-- Certains sites bloquent Tor et restent inaccessibles, même après les trois tentatives sur des circuits différents.
-- Les connexions ouvertes avant l'activation restent directes : relancer l'app concernée.
-- L'UDP des apps choisies est bloqué (QUIC, appels audio et vidéo), car Tor ne transporte que le TCP.
-- Le réseau local reste accessible en direct.
-- Un nouveau circuit est utilisé environ toutes les 10 minutes pour les nouvelles connexions, comme dans Tor.
-- Pas de bridges, donc inutilisable là où Tor est bloqué.
-- Un navigateur ordinaire reste identifiable par son empreinte et ses cookies. Pour l'anonymat, utiliser Tor Browser.
+Copy `build/Build/Products/Debug/Pelure.app` to `/Applications` before launching it: macOS refuses to load system extensions from anywhere else.
+
+## Known limitations
+
+- The kill switch does not protect you if its own extension crashes, or while the extensions are being updated.
+- After a reboot, the chosen apps stay blocked for a few seconds, until Pelure launches at login and restarts Tor. If launch at login is off, they stay blocked until you open Pelure.
+- Connections opened before Pelure was turned on stay direct. Relaunch the app to route them.
+- UDP from the chosen apps is blocked, which affects QUIC and most audio and video calls. Tor only carries TCP.
+- The local network stays directly reachable.
+- New connections move to a fresh circuit about every 10 minutes, as usual with Tor.
+- Some websites block Tor and stay unreachable.
+- There is no bridge support, so Pelure does not work where Tor is blocked.
+- A regular browser can still be identified by its fingerprint and cookies. Use Tor Browser when you need anonymity.
