@@ -60,7 +60,7 @@ private struct MenuContent: View {
         @Bindable var model = model
         Text(model.phase.title)
         Button(model.phase == .off ? "Turn On" : "Turn Off") { Task { await model.toggle() } }
-            .disabled(model.phase == .off && model.apps.isEmpty)
+            .disabled(model.phase == .off && !model.canTurnOn)
         Divider()
         Button("Open Pelure") {
             openWindow(id: "main")

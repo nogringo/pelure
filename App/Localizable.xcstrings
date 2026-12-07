@@ -41,22 +41,22 @@
         }
       }
     },
-    "%lld%%. The chosen apps are waiting for Tor.": {
+    "%lld%%. Apps are waiting for Tor.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld %%. Les apps choisies attendent que Tor soit prêt."
+            "value": "%lld %%. Les apps attendent que Tor soit prêt."
           }
         }
       }
     },
-    "Add": {
+    "Add an App": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajouter"
+            "value": "Ajouter une app"
           }
         }
       }
@@ -67,6 +67,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ajoute une app pour commencer."
+          }
+        }
+      }
+    },
+    "All apps": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes les apps"
           }
         }
       }
@@ -87,6 +97,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apps bloquées"
+          }
+        }
+      }
+    },
+    "Apps routed through Tor": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps qui passent par Tor"
+          }
+        }
+      }
+    },
+    "Click the onion to route all your apps through Tor. For now, they connect directly.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clique sur l’oignon pour faire passer toutes tes apps par Tor. Pour l’instant, elles se connectent en direct."
           }
         }
       }
@@ -121,12 +151,42 @@
         }
       }
     },
-    "Drag an app here, or click Add.": {
+    "Direct, without Tor": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glisse une app ici, ou clique sur Ajouter."
+            "value": "En direct, sans Tor"
+          }
+        }
+      }
+    },
+    "Drag an app here, or click Add an App.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glisse une app ici, ou clique sur Ajouter une app."
+          }
+        }
+      }
+    },
+    "Exclude": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exclure"
+          }
+        }
+      }
+    },
+    "Exclude an App": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exclure une app"
           }
         }
       }
@@ -137,6 +197,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lancer à l’ouverture de session"
+          }
+        }
+      }
+    },
+    "Let %@ connect directly, without Tor": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laisser %@ se connecter en direct, sans Tor"
           }
         }
       }
@@ -187,6 +257,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Désactivé"
+          }
+        }
+      }
+    },
+    "Only chosen apps": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seulement les apps choisies"
           }
         }
       }
@@ -291,12 +371,52 @@
         }
       }
     },
+    "Route %@ through Tor again": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faire de nouveau passer %@ par Tor"
+          }
+        }
+      }
+    },
     "Stop routing %@ through Tor": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Ne plus faire passer %@ par Tor"
+          }
+        }
+      }
+    },
+    "The previous version is still running. Quit your apps, then click the onion twice to turn Pelure off and on.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’ancienne version tourne encore. Quitte tes apps, puis clique deux fois sur l’oignon pour désactiver et réactiver Pelure."
+          }
+        }
+      }
+    },
+    "Through Tor": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Via Tor"
+          }
+        }
+      }
+    },
+    "To let an app connect directly, drag it here or click Exclude an App.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour laisser une app se connecter en direct, glisse-la ici ou clique sur Exclure une app."
           }
         }
       }
@@ -311,12 +431,12 @@
         }
       }
     },
-    "Tor stopped and Pelure is restarting it. Until then, the chosen apps have no Internet access.": {
+    "Tor stopped and Pelure is restarting it. Until then, the apps it protects have no Internet access.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tor s’est arrêté, Pelure le relance. Les apps choisies n’ont pas accès à Internet en attendant."
+            "value": "Tor s’est arrêté, Pelure le relance. Les apps protégées n’ont pas accès à Internet en attendant."
           }
         }
       }
@@ -367,6 +487,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Arrêt"
+          }
+        }
+      }
+    },
+    "Update ready": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mise à jour prête"
           }
         }
       }

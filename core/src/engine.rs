@@ -47,6 +47,7 @@ impl Engine {
 
     pub fn sleep(&self) {
         self.isolation.lock().unwrap().clear();
+        self.streams.lock().unwrap().retain(|_, count| *count > 0);
         self.client.set_dormant(DormantMode::Soft);
     }
 
@@ -195,9 +196,6 @@ impl Drop for StreamGuard {
         let mut streams = self.engine.streams.lock().unwrap();
         if let Some(count) = streams.get_mut(&self.app) {
             *count -= 1;
-            if *count == 0 {
-                streams.remove(&self.app);
-            }
         }
     }
 }

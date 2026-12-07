@@ -4,13 +4,13 @@ import OSLog
 
 private let log = Logger(subsystem: "org.pelure.app", category: "filter")
 
-/// Kill switch. Lets the chosen apps reach the Internet only while the Tor extension, a separate
+/// Kill switch. Lets the apps that must use Tor reach the Internet only while the Tor extension, a separate
 /// process, confirms that it is routing them.
 final class FilterProvider: NEFilterDataProvider {
-    private let identities = CodeIdentityCache()
+    private let identities = ProcessIdentityCache()
     private let proxy = ProxyStatusClient { NSXPCConnection(machServiceName: ProxyStatus.machServiceName) }
     private let lock = NSLock()
-    private var rules: (source: Data, apps: [AppRule]) = (Data(), [])
+    private var policy = (source: Data(), value: RoutingPolicy())
 
     override func startFilter(completionHandler: @escaping (Error?) -> Void) {
         let everything = NENetworkRule(
@@ -26,33 +26,42 @@ final class FilterProvider: NEFilterDataProvider {
     }
 
     override func handleNewFlow(_ flow: NEFilterFlow) -> NEFilterNewFlowVerdict {
-        guard let app = app(for: flow), !staysOnLocalNetwork(flow) else { return .allow() }
+        let socket = flow as? NEFilterSocketFlow
+        guard let circuit = circuit(for: flow, socket), !staysOnLocalNetwork(socket) else { return .allow() }
+        // The proxy never sees anything else, such as pings.
+        if let socket, ![IPPROTO_TCP, IPPROTO_UDP].contains(socket.socketProtocol) { return .drop() }
         Task {
             let routing = await proxy.isRouting()
             // The flow only counts as paused once this method has returned.
             try? await Task.sleep(for: .milliseconds(5))
-            if !routing { log.notice("blocked a connection from \(app.id, privacy: .public)") }
+            if !routing { log.notice("blocked a connection from \(circuit, privacy: .public)") }
             resumeFlow(flow, with: routing ? NEFilterNewFlowVerdict.allow() : .drop())
         }
         return .pause()
     }
 
-    private func app(for flow: NEFilterFlow) -> AppRule? {
-        guard let token = flow.sourceAppAuditToken, let identity = identities[token] else { return nil }
-        return apps().first { $0.matches(signingIdentifier: identity.signingIdentifier, codePath: identity.path) }
-    }
-
-    private func apps() -> [AppRule] {
-        let configuration = filterConfiguration.vendorConfiguration
-        guard let source = configuration?["apps"] as? Data else { return lock.withLock { rules.apps } }
-        return lock.withLock {
-            if rules.source != source { rules = (source, AppRule.decodeList(configuration) ?? rules.apps) }
-            return rules.apps
+    /// Nil when the flow may connect directly.
+    private func circuit(for flow: NEFilterFlow, _ socket: NEFilterSocketFlow?) -> String? {
+        let process = flow.sourceAppAuditToken.flatMap { identities[$0] }
+        switch currentPolicy().route(signingIdentifier: process?.signingIdentifier ?? "", process: process) {
+        case .direct: return nil
+        case let .tor(circuit): return circuit
+        case let .systemService(circuit):
+            return AppleNetwork.contains(name: socket?.remoteHostname, endpoint: socket?.remoteFlowEndpoint) ? nil : circuit
         }
     }
 
-    private func staysOnLocalNetwork(_ flow: NEFilterFlow) -> Bool {
-        guard let endpoint = (flow as? NEFilterSocketFlow)?.remoteFlowEndpoint else { return false }
+    private func currentPolicy() -> RoutingPolicy {
+        let configuration = filterConfiguration.vendorConfiguration
+        guard let source = configuration?[RoutingPolicy.configurationKey] as? Data else { return lock.withLock { policy.value } }
+        return lock.withLock {
+            if policy.source != source { policy = (source, RoutingPolicy.decode(configuration) ?? policy.value) }
+            return policy.value
+        }
+    }
+
+    private func staysOnLocalNetwork(_ socket: NEFilterSocketFlow?) -> Bool {
+        guard let endpoint = socket?.remoteFlowEndpoint else { return false }
         return endpoint.isLocal && endpoint.hostAndPort?.port != 53
     }
 }

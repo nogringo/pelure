@@ -7,13 +7,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pelure routes the chosen apps through the Tor network."
+            "value": "Pelure routes your apps through the Tor network."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pelure fait passer les apps choisies par le réseau Tor."
+            "value": "Pelure fait passer tes apps par le réseau Tor."
           }
         }
       }

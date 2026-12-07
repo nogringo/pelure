@@ -24,13 +24,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Blocks the chosen apps whenever Tor is not working."
+            "value": "Blocks the apps that Pelure protects whenever Tor is not working."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bloque les apps choisies quand Tor ne fonctionne pas."
+            "value": "Bloque les apps protégées par Pelure quand Tor ne fonctionne pas."
           }
         }
       }

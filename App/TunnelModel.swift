@@ -6,7 +6,7 @@ import ServiceManagement
 @MainActor @Observable
 final class TunnelModel {
     enum Phase: Equatable {
-        case off, needsApproval, connecting(Double), connected, blocked, stopping
+        case off, needsApproval, connecting(Double), connected, blocked, outdated, stopping
 
         var title: String {
             switch self {
@@ -15,20 +15,27 @@ final class TunnelModel {
             case .connecting: String(localized: "Connecting to Tor")
             case .connected: String(localized: "Connected to Tor")
             case .blocked: String(localized: "Apps blocked")
+            case .outdated: String(localized: "Update ready")
             case .stopping: String(localized: "Turning off")
             }
         }
     }
 
     private(set) var phase = Phase.off
-    private(set) var apps: [AppRule] = []
+    private(set) var mode = RoutingPolicy.Mode.allApps
+    private(set) var excludedApps: [AppRule] = []
+    private(set) var chosenApps: [AppRule] = []
     private(set) var streams: [String: Int] = [:]
     var error: String?
 
     private let installer = ExtensionInstaller()
     private var manager: NETransparentProxyManager?
     private var polling: Task<Void, Never>?
-    private let appsKey = "apps"
+    /// False until the installed extensions are known to match this version of the app.
+    private var extensionsCurrent = false
+    private let modeKey = "mode"
+    private let excludedAppsKey = "excludedApps"
+    private let chosenAppsKey = "apps"
     private let loginItemOfferedKey = "loginItemOffered"
 
     var opensAtLogin = SMAppService.mainApp.status == .enabled {
@@ -43,9 +50,32 @@ final class TunnelModel {
     }
 
     init() {
-        if let data = UserDefaults.standard.data(forKey: appsKey) {
-            apps = (try? JSONDecoder().decode([AppRule].self, from: data)) ?? []
+        func apps(_ key: String) -> [AppRule] {
+            UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([AppRule].self, from: $0) } ?? []
         }
+        mode = UserDefaults.standard.string(forKey: modeKey).flatMap(RoutingPolicy.Mode.init) ?? .allApps
+        excludedApps = apps(excludedAppsKey)
+        chosenApps = apps(chosenAppsKey)
+    }
+
+    var canTurnOn: Bool { mode == .allApps || !chosenApps.isEmpty }
+
+    private var policy: RoutingPolicy {
+        RoutingPolicy(mode: mode, apps: mode == .allApps ? excludedApps : chosenApps)
+    }
+
+    /// Apps that used Tor since it was turned on, without macOS services.
+    var torApps: [AppRule] {
+        streams.keys
+            .filter { $0.hasPrefix("/") && !SystemService.contains($0) }
+            .map(Self.rule)
+            .filter { app in !excludedApps.contains { $0.path == app.path } }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private static func rule(path: String) -> AppRule {
+        let name = FileManager.default.displayName(atPath: path).replacing(/\.app$/, with: "")
+        return AppRule(id: Bundle(path: path)?.bundleIdentifier ?? path, name: name, path: path)
     }
 
     func load() async {
@@ -66,38 +96,49 @@ final class TunnelModel {
     }
 
     func add(_ urls: [URL]) async {
-        for url in urls {
-            guard let bundle = Bundle(url: url), let id = bundle.bundleIdentifier,
-                  !apps.contains(where: { $0.id == id }) else { continue }
-            let name = FileManager.default.displayName(atPath: url.path).replacing(/\.app$/, with: "")
-            apps.append(AppRule(id: id, name: name, path: url.resolvingSymlinksInPath().path))
+        for url in urls where Bundle(url: url)?.bundleIdentifier != nil {
+            append(Self.rule(path: url.resolvingSymlinksInPath().path))
         }
-        await appsChanged()
+        await policyChanged()
+    }
+
+    func exclude(_ app: AppRule) async {
+        append(app)
+        await policyChanged()
     }
 
     func remove(_ app: AppRule) async {
-        apps.removeAll { $0.id == app.id }
-        await appsChanged()
+        if mode == .allApps { excludedApps.removeAll { $0.id == app.id } } else { chosenApps.removeAll { $0.id == app.id } }
+        await policyChanged()
+    }
+
+    func setMode(_ mode: RoutingPolicy.Mode) async {
+        self.mode = mode
+        await policyChanged()
+    }
+
+    private func append(_ app: AppRule) {
+        guard !policy.apps.contains(where: { $0.id == app.id }) else { return }
+        if mode == .allApps { excludedApps.append(app) } else { chosenApps.append(app) }
     }
 
     func newCircuit(_ app: AppRule) async {
-        _ = await send(.newCircuit(app: app.id))
+        _ = await send(.newCircuit(app: app.path))
     }
 
     private func connect() async {
         error = nil
         phase = .connecting(0)
         do {
-            try await installer.activateAll { [weak self] in self?.phase = .needsApproval }
-            phase = .connecting(0)
-            // The kill switch goes first, so the apps stay blocked until the proxy routes them.
-            try await setKillSwitch(enabled: true)
+            extensionsCurrent = false
             try await startProxies()
             poll(lastStart: Date())
             if !UserDefaults.standard.bool(forKey: loginItemOfferedKey) {
                 UserDefaults.standard.set(true, forKey: loginItemOfferedKey)
                 opensAtLogin = true
             }
+        } catch is CancellationError {
+            // Turned off while waiting for permission.
         } catch {
             self.error = error.localizedDescription
             await disconnect()
@@ -105,6 +146,14 @@ final class TunnelModel {
     }
 
     private func startProxies() async throws {
+        if !extensionsCurrent {
+            try await installer.activateAll { [weak self] in self?.phase = .needsApproval }
+            if phase == .off || phase == .stopping { throw CancellationError() }
+            if phase == .needsApproval { phase = .connecting(0) }
+            extensionsCurrent = true
+            // The kill switch goes first, so the apps stay blocked until the proxy routes them.
+            try await setKillSwitch(enabled: true)
+        }
         try await setDNSProxy(enabled: true)
         try await saveManager().connection.startVPNTunnel()
     }
@@ -121,10 +170,15 @@ final class TunnelModel {
         phase = .off
     }
 
-    private func appsChanged() async {
-        UserDefaults.standard.set(try? JSONEncoder().encode(apps), forKey: appsKey)
-        guard phase != .off else { return }
-        _ = await send(.setApps(apps))
+    private func policyChanged() async {
+        UserDefaults.standard.set(mode.rawValue, forKey: modeKey)
+        UserDefaults.standard.set(try? JSONEncoder().encode(excludedApps), forKey: excludedAppsKey)
+        UserDefaults.standard.set(try? JSONEncoder().encode(chosenApps), forKey: chosenAppsKey)
+        if phase != .off, phase != .outdated { await applyPolicy() }
+    }
+
+    private func applyPolicy() async {
+        _ = await send(.setPolicy(policy))
         do {
             try await setKillSwitch(enabled: true)
             _ = try await saveManager()
@@ -137,7 +191,7 @@ final class TunnelModel {
         let configuration = NETunnelProviderProtocol()
         configuration.providerBundleIdentifier = ExtensionInstaller.proxy
         configuration.serverAddress = "Tor"
-        configuration.providerConfiguration = AppRule.encodeList(apps)
+        configuration.providerConfiguration = policy.configuration
         manager.protocolConfiguration = configuration
         manager.localizedDescription = "Pelure"
         manager.isEnabled = true
@@ -154,7 +208,7 @@ final class TunnelModel {
         if enabled {
             let configuration = NEDNSProxyProviderProtocol()
             configuration.providerBundleIdentifier = ExtensionInstaller.proxy
-            configuration.providerConfiguration = AppRule.encodeList(apps)
+            configuration.providerConfiguration = policy.configuration
             dns.providerProtocol = configuration
             dns.localizedDescription = "Pelure DNS"
         }
@@ -170,7 +224,7 @@ final class TunnelModel {
             let configuration = NEFilterProviderConfiguration()
             configuration.filterSockets = true
             configuration.filterDataProviderBundleIdentifier = ExtensionInstaller.filter
-            configuration.vendorConfiguration = AppRule.encodeList(apps)
+            configuration.vendorConfiguration = policy.configuration
             filter.providerConfiguration = configuration
             filter.localizedDescription = String(localized: "Pelure Kill Switch")
         }
@@ -215,18 +269,25 @@ final class TunnelModel {
                     do {
                         try await startProxies()
                         error = nil
+                    } catch is CancellationError {
                     } catch { self.error = error.localizedDescription }
                     if Task.isCancelled, phase == .off || phase == .stopping {
                         // Turned off while restarting.
                         manager?.connection.stopVPNTunnel()
                         try? await setDNSProxy(enabled: false)
+                        try? await setKillSwitch(enabled: false)
                         return
                     }
                 }
                 if connection == .connected, let data = await send(.status), !Task.isCancelled,
                    let status = try? JSONDecoder().decode(EngineStatus.self, from: data) {
-                    phase = status.ready ? .connected : .connecting(status.progress)
-                    streams = status.streams
+                    let current = status.build == Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+                    phase = !current ? .outdated : status.ready ? .connected : .connecting(status.progress)
+                    streams = current ? status.streams : [:]
+                    if current, !extensionsCurrent {
+                        extensionsCurrent = true
+                        await applyPolicy()
+                    }
                     error = status.ready ? nil : status.blocked.map { String(localized: "Tor seems to be blocked: \($0)") }
                 }
                 try? await Task.sleep(for: .seconds(1))

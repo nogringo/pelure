@@ -9,11 +9,11 @@ struct ContentView: View {
         VStack(spacing: 0) {
             header
             Divider()
-            if model.apps.isEmpty { emptyState } else { appList }
+            appList
             Divider()
             footer
         }
-        .frame(width: 380, height: 540)
+        .frame(width: 380, height: 600)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.applicationBundle], allowsMultipleSelection: true) {
             if case let .success(urls) = $0 { Task { await model.add(urls) } }
         }
@@ -28,7 +28,7 @@ struct ContentView: View {
         VStack(spacing: 14) {
             Button { Task { await model.toggle() } } label: { OnionRings(phase: model.phase) }
                 .buttonStyle(.plain)
-                .disabled(model.phase == .stopping || (model.phase == .off && model.apps.isEmpty))
+                .disabled(model.phase == .stopping || (model.phase == .off && !model.canTurnOn))
                 .accessibilityLabel(model.phase == .off ? "Turn Tor on" : "Turn Tor off")
             Text(model.phase.title).font(.title3.weight(.semibold))
             Text(model.error ?? detail)
@@ -37,64 +37,108 @@ struct ContentView: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .frame(height: 50, alignment: .top)
+            Picker("Apps routed through Tor", selection: Binding { model.mode } set: { mode in Task { await model.setMode(mode) } }) {
+                Text("All apps").tag(RoutingPolicy.Mode.allApps)
+                Text("Only chosen apps").tag(RoutingPolicy.Mode.chosenApps)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
         }
         .padding(.horizontal, 24)
         .padding(.top, 24)
-        .padding(.bottom, 6)
+        .padding(.bottom, 14)
     }
 
     private var detail: String {
         switch model.phase {
-        case .off where model.apps.isEmpty: String(localized: "Add an app to get started.")
+        case .off where !model.canTurnOn: String(localized: "Add an app to get started.")
+        case .off where model.mode == .allApps:
+            String(localized: "Click the onion to route all your apps through Tor. For now, they connect directly.")
         case .off: String(localized: "Click the onion to route these apps through Tor. For now, they connect directly.")
         case .needsApproval: String(localized: "Allow the Pelure extensions in System Settings > General > Login Items & Extensions.")
-        case let .connecting(progress): String(localized: "\(Int(progress * 100))%. The chosen apps are waiting for Tor.")
+        case let .connecting(progress): String(localized: "\(Int(progress * 100))%. Apps are waiting for Tor.")
         case .connected: String(localized: "Relaunch apps that were already open: their old connections stay direct.")
-        case .blocked: String(localized: "Tor stopped and Pelure is restarting it. Until then, the chosen apps have no Internet access.")
+        case .blocked: String(localized: "Tor stopped and Pelure is restarting it. Until then, the apps it protects have no Internet access.")
+        case .outdated: String(localized: "The previous version is still running. Quit your apps, then click the onion twice to turn Pelure off and on.")
         case .stopping: ""
         }
     }
 
-    private var emptyState: some View {
+    @ViewBuilder private var appList: some View {
+        switch model.mode {
+        case .allApps:
+            let torApps = model.torApps
+            if torApps.isEmpty, model.excludedApps.isEmpty {
+                emptyState("All apps", "To let an app connect directly, drag it here or click Exclude an App.")
+            } else {
+                List {
+                    if !torApps.isEmpty { Section("Through Tor") { ForEach(torApps) { torRow($0) } } }
+                    if !model.excludedApps.isEmpty { Section("Direct, without Tor") { ForEach(model.excludedApps) { excludedRow($0) } } }
+                }
+                .listStyle(.inset)
+            }
+        case .chosenApps:
+            if model.chosenApps.isEmpty {
+                emptyState("No apps", "Drag an app here, or click Add an App.")
+            } else {
+                List(model.chosenApps) { torRow($0) }.listStyle(.inset)
+            }
+        }
+    }
+
+    private func emptyState(_ title: LocalizedStringKey, _ description: LocalizedStringKey) -> some View {
         ContentUnavailableView {
-            Label("No apps", systemImage: "app.dashed")
+            Label(title, systemImage: "app.dashed")
         } description: {
-            Text("Drag an app here, or click Add.")
+            Text(description)
         }
         .frame(maxHeight: .infinity)
     }
 
-    private var appList: some View {
-        List(model.apps) { app in
-            HStack(spacing: 10) {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: app.path))
-                    .resizable()
-                    .frame(width: 30, height: 30)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(app.name)
-                    if model.phase == .connected {
-                        Text(activity(app)).font(.caption).foregroundStyle(.secondary)
-                    }
+    private func torRow(_ app: AppRule) -> some View {
+        row(app, detail: model.phase == .connected ? activity(app) : nil) {
+            if model.phase == .connected {
+                Button("New circuit", systemImage: "arrow.triangle.2.circlepath") {
+                    Task { await model.newCircuit(app) }
                 }
-                Spacer()
-                if model.phase == .connected {
-                    Button("New circuit", systemImage: "arrow.triangle.2.circlepath") {
-                        Task { await model.newCircuit(app) }
-                    }
-                    .help("New circuit, and usually a new IP address, for the next connections")
-                }
+                .help("New circuit, and usually a new IP address, for the next connections")
+            }
+            if model.mode == .allApps {
+                Button("Exclude", systemImage: "shield.slash") { Task { await model.exclude(app) } }
+                    .help("Let \(app.name) connect directly, without Tor")
+            } else {
                 Button("Remove", systemImage: "xmark") { Task { await model.remove(app) } }
                     .help("Stop routing \(app.name) through Tor")
             }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
-            .padding(.vertical, 3)
         }
-        .listStyle(.inset)
+    }
+
+    private func excludedRow(_ app: AppRule) -> some View {
+        row(app, detail: nil) {
+            Button("Remove", systemImage: "xmark") { Task { await model.remove(app) } }
+                .help("Route \(app.name) through Tor again")
+        }
+    }
+
+    private func row(_ app: AppRule, detail: String?, @ViewBuilder buttons: () -> some View) -> some View {
+        HStack(spacing: 10) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: app.path))
+                .resizable()
+                .frame(width: 30, height: 30)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(app.name)
+                if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            buttons()
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.borderless)
+        .padding(.vertical, 3)
     }
 
     private func activity(_ app: AppRule) -> String {
-        switch model.streams[app.id] ?? 0 {
+        switch model.streams[app.path] ?? 0 {
         case 0: String(localized: "No connections")
         case let count: String(localized: "\(count) connections through Tor")
         }
@@ -102,7 +146,7 @@ struct ContentView: View {
 
     private var footer: some View {
         HStack {
-            Button("Add", systemImage: "plus") { picking = true }
+            Button(model.mode == .allApps ? "Exclude an App" : "Add an App", systemImage: "plus") { picking = true }
             Spacer()
             Text("Prototype, not for high-risk use").font(.caption).foregroundStyle(.secondary)
         }

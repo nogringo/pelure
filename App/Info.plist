@@ -19,6 +19,6 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSSystemExtensionUsageDescription</key>
-	<string>Pelure routes the chosen apps through the Tor network.</string>
+	<string>Pelure routes your apps through the Tor network.</string>
 </dict>
 </plist>

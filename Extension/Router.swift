@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import NetworkExtension
 import OSLog
 
@@ -9,15 +10,15 @@ final class Router: @unchecked Sendable {
     static let shared = Router()
 
     private let lock = NSLock()
-    private var rules: [AppRule] = []
-    private let identities = CodeIdentityCache()
+    private var policy = RoutingPolicy()
+    private let identities = ProcessIdentityCache()
     private var users = 0
     private var routing = false
 
     var isRouting: Bool { lock.withLock { routing } }
 
-    func start(apps: [AppRule]?) throws {
-        if let apps { setApps(apps) } else { log.error("started without an app list") }
+    func start(policy: RoutingPolicy?) throws {
+        if let policy { setPolicy(policy) } else { log.error("started without a policy") }
         let directory = URL.applicationSupportDirectory.appending(path: "Tor")
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -37,25 +38,42 @@ final class Router: @unchecked Sendable {
         lock.withLock { routing = value }
     }
 
-    func setApps(_ apps: [AppRule]) {
-        lock.withLock { rules = apps }
+    func setPolicy(_ value: RoutingPolicy) {
+        lock.withLock { policy = value }
     }
 
-    func rule(for flow: NEAppProxyFlow) -> AppRule? {
-        let metadata = flow.metaData
-        let path = metadata.sourceAppAuditToken.flatMap { identities[$0] }?.path
-        return lock.withLock {
-            rules.first { $0.matches(signingIdentifier: metadata.sourceAppSigningIdentifier, codePath: path) }
+    func status() -> Data? {
+        guard let json = Tor.statusJSON(), var status = try? JSONDecoder().decode(EngineStatus.self, from: json) else {
+            return nil
+        }
+        status.build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        return try? JSONEncoder().encode(status)
+    }
+
+    /// Circuit for a flow, or nil when the transparent proxy must leave it alone.
+    func circuit(for flow: NEAppProxyFlow, to endpoint: Network.NWEndpoint?) -> String? {
+        switch route(for: flow) {
+        case .direct: return nil
+        case let .tor(circuit): return circuit
+        case let .systemService(circuit):
+            // The DNS proxy decides query by query.
+            if endpoint?.hostAndPort?.port == 53 { return nil }
+            return AppleNetwork.contains(name: flow.remoteHostname, endpoint: endpoint) ? nil : circuit
         }
     }
 
-    /// Circuit for a DNS flow, or nil when it may use the normal resolver.
-    func dnsCircuit(for flow: NEAppProxyFlow) -> String? {
-        if let rule = rule(for: flow) { return rule.id }
+    func dnsRoute(for flow: NEAppProxyFlow) -> Route {
+        let route = route(for: flow)
         let identifier = flow.metaData.sourceAppSigningIdentifier
-        guard identifier.isEmpty || identifier.hasSuffix("mDNSResponder") else { return nil }
+        guard route == .direct, identifier.isEmpty || identifier.hasSuffix("mDNSResponder") else { return route }
         // Could be a lookup made for a Tor app: a slow answer is better than a leak.
         log.notice("DNS flow without a source app, sent through Tor")
-        return "unattributed-dns"
+        return .tor(circuit: "unattributed-dns")
+    }
+
+    private func route(for flow: NEAppProxyFlow) -> Route {
+        let metadata = flow.metaData
+        let process = metadata.sourceAppAuditToken.flatMap { identities[$0] }
+        return lock.withLock { policy }.route(signingIdentifier: metadata.sourceAppSigningIdentifier, process: process)
     }
 }

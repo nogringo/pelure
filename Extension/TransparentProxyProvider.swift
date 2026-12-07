@@ -4,7 +4,7 @@ import NetworkExtension
 final class TransparentProxyProvider: NETransparentProxyProvider, NEAppProxyUDPFlowHandling {
     override func startProxy(options: [String: Any]? = nil) async throws {
         let configuration = (protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration
-        try Router.shared.start(apps: AppRule.decodeList(configuration))
+        try Router.shared.start(policy: RoutingPolicy.decode(configuration))
 
         let settings = NETransparentProxyNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
         settings.includedNetworkRules = [
@@ -30,8 +30,8 @@ final class TransparentProxyProvider: NETransparentProxyProvider, NEAppProxyUDPF
 
     override func handleAppMessage(_ message: Data) async -> Data? {
         switch try? JSONDecoder().decode(ProviderRequest.self, from: message) {
-        case .status: return Tor.statusJSON()
-        case let .setApps(apps): Router.shared.setApps(apps)
+        case .status: return Router.shared.status()
+        case let .setPolicy(policy): Router.shared.setPolicy(policy)
         case let .newCircuit(app): Tor.newCircuit(app: app)
         case nil: break
         }
@@ -39,26 +39,27 @@ final class TransparentProxyProvider: NETransparentProxyProvider, NEAppProxyUDPF
     }
 
     override func handleNewFlow(_ flow: NEAppProxyFlow) -> Bool {
-        guard let rule = Router.shared.rule(for: flow) else { return false }
+        let endpoint = (flow as? NEAppProxyTCPFlow)?.remoteFlowEndpoint
+        guard let circuit = Router.shared.circuit(for: flow, to: endpoint) else { return false }
         guard let flow = flow as? NEAppProxyTCPFlow else {
             flow.refuse()
             return true
         }
         // macOS offers DNS flows here before the DNS proxy, despite the NENetworkRule documentation.
         if flow.remoteFlowEndpoint.hostAndPort?.port == 53 {
-            Task { await flow.answerDNS(circuit: rule.id) }
+            Task { await flow.answerDNS(circuit: circuit) }
             return true
         }
         guard !flow.remoteFlowEndpoint.isLocal else { return false }
-        Task { await relay(flow, app: rule.id) }
+        Task { await relay(flow, app: circuit) }
         return true
     }
 
     /// Tor carries no UDP other than DNS lookups. Refusing the rest makes browsers fall back from QUIC to TCP.
     func handleNewUDPFlow(_ flow: NEAppProxyUDPFlow, initialRemoteFlowEndpoint remoteEndpoint: Network.NWEndpoint) -> Bool {
-        guard let rule = Router.shared.rule(for: flow) else { return false }
+        guard let circuit = Router.shared.circuit(for: flow, to: remoteEndpoint) else { return false }
         if remoteEndpoint.hostAndPort?.port == 53 {
-            Task { await flow.answerDNS(circuit: rule.id) }
+            Task { await flow.answerDNS(circuit: circuit) }
             return true
         }
         guard !remoteEndpoint.isLocal else { return false }

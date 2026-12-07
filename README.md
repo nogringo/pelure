@@ -1,16 +1,20 @@
 # Pelure
 
-Per-app Tor routing for macOS, inspired by Tor VPN on Android. Each app you choose gets its own Tor circuit, and every other app keeps its normal connection.
+Tor for every app on your Mac, inspired by Tor VPN on Android. Each app gets its own Tor circuit.
+
+- **All apps** (default): everything goes through Tor, except the apps you exclude. Commands run in a terminal or an editor follow that app.
+- **Only chosen apps**: the apps you add go through Tor, and everything else keeps its normal connection.
 
 This is a prototype. Do not rely on it if being identified would put you at risk.
 
 ## How it works
 
 - [core/](core/): the Tor engine, written in Rust on top of Arti and exposed to Swift through a small C interface. A failed connection is retried on another circuit, up to three attempts.
-- [Extension/](Extension/): a system extension with two providers. A transparent proxy carries the chosen apps' TCP traffic. A DNS proxy answers their lookups through Tor and forwards everyone else's to their usual resolver.
-- [Filter/](Filter/): the kill switch, in a second, independent system extension. A chosen app can reach the Internet only while the Tor extension confirms that it is routing traffic. No answer means the connection is blocked. Turning Pelure off by hand lifts the block.
+- [Extension/](Extension/): a system extension with two providers. A transparent proxy carries TCP traffic and answers DNS lookups for the apps that use Tor. A DNS proxy handles the remaining lookups and forwards those of direct apps to their usual resolver.
+- [Filter/](Filter/): the kill switch, in a second, independent system extension. An app that must use Tor can reach the Internet only while the Tor extension confirms that it is routing traffic. No answer means the connection is blocked. Turning Pelure off by hand lifts the block.
 - [App/](App/): the SwiftUI window and menu bar item.
-- [Tests/run.sh](Tests/run.sh): exercises the engine on the live Tor network, without the extensions.
+- [ExtensionShared/Route.swift](ExtensionShared/Route.swift): the rules that decide what goes through Tor, shared by both extensions.
+- [Tests/run.sh](Tests/run.sh): exercises the engine on the live Tor network, without the extensions. `Tests/run.sh policy` checks the routing rules.
 
 ## Building
 
@@ -28,9 +32,12 @@ Copy `build/Build/Products/Debug/Pelure.app` to `/Applications` before launching
 ## Known limitations
 
 - The kill switch does not protect you if its own extension crashes, or while the extensions are being updated.
-- After a reboot, the chosen apps stay blocked for a few seconds, until Pelure launches at login and restarts Tor. If launch at login is off, they stay blocked until you open Pelure.
+- After a reboot, apps that must use Tor stay blocked for a few seconds, until Pelure launches at login and restarts Tor. If launch at login is off, they stay blocked until you open Pelure. In All apps mode, that is nearly the whole Mac.
 - Connections opened before Pelure was turned on stay direct. Relaunch the app to route them.
-- UDP from the chosen apps is blocked, which affects QUIC and most audio and video calls. Tor only carries TCP.
+- In All apps mode, macOS services (updates, iCloud, the clock) still connect directly to Apple, which sees your real IP address. They reach every other server through Tor. The login window of public Wi-Fi networks is also direct.
+- Virtual machines that have their own network connection bypass Pelure.
+- UDP is blocked for apps that use Tor, which affects QUIC and most audio and video calls. Tor only carries TCP.
+- Apps that use Tor cannot resolve names that exist only on your local DNS server. Only IPv4 address lookups get an answer.
 - The local network stays directly reachable.
 - New connections move to a fresh circuit about every 10 minutes, as usual with Tor.
 - Some websites block Tor and stay unreachable.

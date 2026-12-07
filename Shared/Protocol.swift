@@ -1,31 +1,48 @@
 import Foundation
 
 struct AppRule: Codable, Hashable, Identifiable {
-    /// Bundle identifier. Also names the Tor circuit the app is isolated on.
+    /// Bundle identifier, or the path of a tool that has none.
     let id: String
     let name: String
+    /// Also names the Tor circuit the app is isolated on.
     let path: String
 
-    static func decodeList(_ configuration: [String: Any]?) -> [AppRule]? {
-        guard let data = configuration?["apps"] as? Data else { return nil }
-        return try? JSONDecoder().decode([AppRule].self, from: data)
+    func matches(signingIdentifier: String, owner: String?) -> Bool {
+        if signingIdentifier == id || signingIdentifier.hasPrefix(id + ".") { return true }
+        guard let owner else { return false }
+        return owner == path || owner.hasPrefix(path + "/")
+    }
+}
+
+struct RoutingPolicy: Codable, Equatable {
+    enum Mode: String, Codable { case allApps, chosenApps }
+
+    var mode = Mode.allApps
+    /// The apps that connect directly in `allApps` mode, the only ones that use Tor in `chosenApps` mode.
+    var apps: [AppRule] = []
+
+    static let configurationKey = "policy"
+
+    static func decode(_ configuration: [String: Any]?) -> RoutingPolicy? {
+        guard let data = configuration?[configurationKey] as? Data else { return nil }
+        return try? JSONDecoder().decode(RoutingPolicy.self, from: data)
     }
 
-    static func encodeList(_ rules: [AppRule]) -> [String: Any] {
-        ["apps": (try? JSONEncoder().encode(rules)) ?? Data()]
+    var configuration: [String: Any] {
+        [Self.configurationKey: (try? JSONEncoder().encode(self)) ?? Data()]
     }
+}
 
-    func matches(signingIdentifier: String, codePath: String?) -> Bool {
-        let identifier = signingIdentifier.replacing(/^[A-Z0-9]{10}\./, with: "")
-        if identifier == id || identifier.hasPrefix(id + ".") { return true }
-        guard let codePath else { return false }
-        return codePath == path || codePath.hasPrefix(path + "/")
+enum SystemService {
+    /// Folders that only macOS itself can write to. Apple's apps live elsewhere.
+    static func contains(_ path: String) -> Bool {
+        ["/System/Library/", "/usr/libexec/", "/usr/sbin/"].contains { path.hasPrefix($0) }
     }
 }
 
 enum ProviderRequest: Codable {
     case status
-    case setApps([AppRule])
+    case setPolicy(RoutingPolicy)
     case newCircuit(app: String)
 }
 
@@ -33,5 +50,8 @@ struct EngineStatus: Codable {
     var progress: Double
     var ready: Bool
     var blocked: String?
+    /// Open connections per circuit, including the apps that have none left.
     var streams: [String: Int]
+    /// Build number of the running extension.
+    var build: String?
 }

@@ -14,7 +14,7 @@ extension Network.NWEndpoint {
         }
     }
 
-    /// Loopback, private, link-local and multicast destinations, which Tor cannot reach.
+    /// Loopback, private, shared (RFC 6598), link-local and multicast destinations, which Tor cannot reach.
     var isLocal: Bool {
         guard case let .hostPort(host, _) = self else { return false }
         switch host {
@@ -30,7 +30,7 @@ extension Network.NWEndpoint {
 
     private static func isLocal(ipv4 b: [UInt8]) -> Bool {
         switch (b[0], b[1]) {
-        case (0, _), (10, _), (127, _), (169, 254), (172, 16...31), (192, 168), (224..., _): true
+        case (0, _), (10, _), (100, 64...127), (127, _), (169, 254), (172, 16...31), (192, 168), (224..., _): true
         default: false
         }
     }

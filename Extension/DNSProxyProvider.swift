@@ -1,13 +1,13 @@
 import Network
 import NetworkExtension
 
-/// Sees every DNS query on the Mac: those of Tor apps are answered through Tor, the rest are
-/// forwarded to the resolver they were meant for.
+/// Sees the DNS queries that the transparent proxy leaves alone. Any that belongs to a Tor app is
+/// still answered through Tor, the rest are forwarded to the resolver they were meant for.
 final class DNSProxyProvider: NEDNSProxyProvider, NEAppProxyUDPFlowHandling {
     override func startProxy(options: [String: Any]? = nil) async throws {
         // Undocumented: macOS may nest the provider configuration under this key.
         let nested = options?["VendorData"] as? [String: Any]
-        try Router.shared.start(apps: AppRule.decodeList(nested ?? options))
+        try Router.shared.start(policy: RoutingPolicy.decode(nested ?? options))
     }
 
     override func stopProxy(with reason: NEProviderStopReason) async {
@@ -16,20 +16,29 @@ final class DNSProxyProvider: NEDNSProxyProvider, NEAppProxyUDPFlowHandling {
 
     override func handleNewFlow(_ flow: NEAppProxyFlow) -> Bool {
         guard let flow = flow as? NEAppProxyTCPFlow else { return false }
-        let circuit = Router.shared.dnsCircuit(for: flow)
+        let route = Router.shared.dnsRoute(for: flow)
         Task {
-            if let circuit { await flow.answerDNS(circuit: circuit) } else { await forward(flow) }
+            switch route {
+            case .direct: await forward(flow)
+            case let .tor(circuit), let .systemService(circuit): await flow.answerDNS(circuit: circuit)
+            }
         }
         return true
     }
 
     func handleNewUDPFlow(_ flow: NEAppProxyUDPFlow, initialRemoteFlowEndpoint remoteEndpoint: Network.NWEndpoint) -> Bool {
-        let circuit = Router.shared.dnsCircuit(for: flow)
+        let route = Router.shared.dnsRoute(for: flow)
         Task {
-            if let circuit {
-                await flow.answerDNS(circuit: circuit)
-            } else {
-                await flow.serveDatagrams { await DNSForwarder.exchange($0, with: $1) }
+            switch route {
+            case .direct: await flow.serveDatagrams { await DNSForwarder.exchange($0, with: $1) }
+            case let .tor(circuit): await flow.answerDNS(circuit: circuit)
+            case let .systemService(circuit):
+                await flow.serveDatagrams { query, resolver in
+                    if let name = DNSQuestion.name(query), AppleNetwork.contains(name: name) {
+                        return await DNSForwarder.exchange(query, with: resolver)
+                    }
+                    return try? await Tor.answerDNS(app: circuit, query: query)
+                }
             }
         }
         return true
