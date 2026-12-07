@@ -33,6 +33,7 @@ final class TunnelModel {
     private var manager: NETransparentProxyManager?
     private var backupManager: NETransparentProxyManager?
     private var polling: Task<Void, Never>?
+    private let network = NWPathMonitor()
     /// False until the installed extensions are known to match this version of the app.
     private var extensionsCurrent = false
     private let modeKey = "mode"
@@ -58,6 +59,11 @@ final class TunnelModel {
         mode = UserDefaults.standard.string(forKey: modeKey).flatMap(RoutingPolicy.Mode.init) ?? .allApps
         excludedApps = apps(excludedAppsKey)
         chosenApps = apps(chosenAppsKey)
+        network.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in await self?.networkIsUp() }
+        }
+        network.start(queue: .main)
     }
 
     var canTurnOn: Bool { mode == .allApps || !chosenApps.isEmpty }
@@ -253,6 +259,14 @@ final class TunnelModel {
             try checkNotTurnedOff()
         }
         try manager.connection.startVPNTunnel()
+    }
+
+    /// After a reboot, macOS refuses to start a proxy until there is a network, and that is when apps start to leak.
+    private func networkIsUp() async {
+        for _ in 0..<20 where extensionsCurrent && backupManager != nil {
+            try? await startBackupProxy()
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     private func setDNSProxy(enabled: Bool) async throws {
