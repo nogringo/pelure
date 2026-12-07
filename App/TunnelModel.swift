@@ -10,12 +10,12 @@ final class TunnelModel {
 
         var title: String {
             switch self {
-            case .off: "Désactivé"
-            case .needsApproval: "Autorisation requise"
-            case .connecting: "Connexion à Tor"
-            case .connected: "Connecté à Tor"
-            case .blocked: "Apps bloquées"
-            case .stopping: "Arrêt"
+            case .off: String(localized: "Off")
+            case .needsApproval: String(localized: "Permission needed")
+            case .connecting: String(localized: "Connecting to Tor")
+            case .connected: String(localized: "Connected to Tor")
+            case .blocked: String(localized: "Apps blocked")
+            case .stopping: String(localized: "Turning off")
             }
         }
     }
@@ -172,7 +172,7 @@ final class TunnelModel {
             configuration.filterDataProviderBundleIdentifier = ExtensionInstaller.filter
             configuration.vendorConfiguration = AppRule.encodeList(apps)
             filter.providerConfiguration = configuration
-            filter.localizedDescription = "Pelure, coupe-circuit"
+            filter.localizedDescription = String(localized: "Pelure Kill Switch")
         }
         filter.isEnabled = enabled
         try await filter.saveToPreferences()
@@ -227,7 +227,7 @@ final class TunnelModel {
                    let status = try? JSONDecoder().decode(EngineStatus.self, from: data) {
                     phase = status.ready ? .connected : .connecting(status.progress)
                     streams = status.streams
-                    error = status.ready ? nil : status.blocked.map { "Tor semble bloqué : \($0)" }
+                    error = status.ready ? nil : status.blocked.map { String(localized: "Tor seems to be blocked: \($0)") }
                 }
                 try? await Task.sleep(for: .seconds(1))
             }

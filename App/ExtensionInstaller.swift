@@ -43,6 +43,6 @@ final class ExtensionInstaller: NSObject, @preconcurrency OSSystemExtensionReque
     }
 
     struct RestartRequired: LocalizedError {
-        var errorDescription: String? { "Redémarre le Mac pour terminer l’installation de l’extension." }
+        var errorDescription: String? { String(localized: "Restart your Mac to finish installing the extension.") }
     }
 }

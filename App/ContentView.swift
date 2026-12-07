@@ -29,7 +29,7 @@ struct ContentView: View {
             Button { Task { await model.toggle() } } label: { OnionRings(phase: model.phase) }
                 .buttonStyle(.plain)
                 .disabled(model.phase == .stopping || (model.phase == .off && model.apps.isEmpty))
-                .accessibilityLabel(model.phase == .off ? "Activer Tor" : "Désactiver Tor")
+                .accessibilityLabel(model.phase == .off ? "Turn Tor on" : "Turn Tor off")
             Text(model.phase.title).font(.title3.weight(.semibold))
             Text(model.error ?? detail)
                 .font(.callout)
@@ -45,21 +45,21 @@ struct ContentView: View {
 
     private var detail: String {
         switch model.phase {
-        case .off where model.apps.isEmpty: "Ajoute une app pour commencer."
-        case .off: "Clique sur l’oignon pour faire passer ces apps par Tor. Pour l’instant, elles se connectent en direct."
-        case .needsApproval: "Autorise les extensions Pelure dans Réglages Système > Général > Ouverture et extensions."
-        case let .connecting(progress): "\(Int(progress * 100)) %. Les apps choisies attendent que Tor soit prêt."
-        case .connected: "Relance les apps déjà ouvertes : leurs anciennes connexions restent directes."
-        case .blocked: "Tor s’est arrêté, Pelure le relance. Les apps choisies n’ont pas accès à Internet en attendant."
+        case .off where model.apps.isEmpty: String(localized: "Add an app to get started.")
+        case .off: String(localized: "Click the onion to route these apps through Tor. For now, they connect directly.")
+        case .needsApproval: String(localized: "Allow the Pelure extensions in System Settings > General > Login Items & Extensions.")
+        case let .connecting(progress): String(localized: "\(Int(progress * 100))%. The chosen apps are waiting for Tor.")
+        case .connected: String(localized: "Relaunch apps that were already open: their old connections stay direct.")
+        case .blocked: String(localized: "Tor stopped and Pelure is restarting it. Until then, the chosen apps have no Internet access.")
         case .stopping: ""
         }
     }
 
     private var emptyState: some View {
         ContentUnavailableView {
-            Label("Aucune app", systemImage: "app.dashed")
+            Label("No apps", systemImage: "app.dashed")
         } description: {
-            Text("Glisse une app ici, ou clique sur Ajouter.")
+            Text("Drag an app here, or click Add.")
         }
         .frame(maxHeight: .infinity)
     }
@@ -78,13 +78,13 @@ struct ContentView: View {
                 }
                 Spacer()
                 if model.phase == .connected {
-                    Button("Nouveau circuit", systemImage: "arrow.triangle.2.circlepath") {
+                    Button("New circuit", systemImage: "arrow.triangle.2.circlepath") {
                         Task { await model.newCircuit(app) }
                     }
-                    .help("Nouveau circuit, donc en général une nouvelle IP, pour les prochaines connexions")
+                    .help("New circuit, and usually a new IP address, for the next connections")
                 }
-                Button("Retirer", systemImage: "xmark") { Task { await model.remove(app) } }
-                    .help("Ne plus faire passer \(app.name) par Tor")
+                Button("Remove", systemImage: "xmark") { Task { await model.remove(app) } }
+                    .help("Stop routing \(app.name) through Tor")
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
@@ -95,17 +95,16 @@ struct ContentView: View {
 
     private func activity(_ app: AppRule) -> String {
         switch model.streams[app.id] ?? 0 {
-        case 0: "Aucune connexion"
-        case 1: "1 connexion via Tor"
-        case let count: "\(count) connexions via Tor"
+        case 0: String(localized: "No connections")
+        case let count: String(localized: "\(count) connections through Tor")
         }
     }
 
     private var footer: some View {
         HStack {
-            Button("Ajouter", systemImage: "plus") { picking = true }
+            Button("Add", systemImage: "plus") { picking = true }
             Spacer()
-            Text("Prototype, pas pour un usage à risque").font(.caption).foregroundStyle(.secondary)
+            Text("Prototype, not for high-risk use").font(.caption).foregroundStyle(.secondary)
         }
         .padding(12)
     }

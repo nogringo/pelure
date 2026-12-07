@@ -1,14 +1,16 @@
 name: Pelure
 options:
+  developmentLanguage: en
   bundleIdPrefix: org.pelure
   deploymentTarget:
     macOS: "15.0"
 settings:
   base:
     SWIFT_VERSION: "5.0"
+    SWIFT_EMIT_LOC_STRINGS: YES
     ARCHS: arm64
     MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "5"
+    CURRENT_PROJECT_VERSION: "6"
     ENABLE_HARDENED_RUNTIME: YES
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: NO
@@ -28,8 +30,8 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDevelopmentRegion: fr
-        NSSystemExtensionUsageDescription: Pelure fait passer les apps choisies par le réseau Tor.
+        CFBundleDevelopmentRegion: en
+        NSSystemExtensionUsageDescription: Pelure routes the chosen apps through the Tor network.
     entitlements:
       path: App/Pelure.entitlements
       properties:
@@ -62,7 +64,7 @@ targets:
         CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSSystemExtensionUsageDescription: Pelure fait passer les apps choisies par le réseau Tor.
+        NSSystemExtensionUsageDescription: Pelure routes the chosen apps through the Tor network.
         ProxyMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension
         NetworkExtension:
           NEMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension
@@ -89,11 +91,11 @@ targets:
     info:
       path: Filter/Info.plist
       properties:
-        CFBundleDisplayName: Pelure, coupe-circuit
+        CFBundleDisplayName: Pelure Kill Switch
         CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSSystemExtensionUsageDescription: Bloque les apps choisies quand Tor ne fonctionne pas.
+        NSSystemExtensionUsageDescription: Blocks the chosen apps whenever Tor is not working.
         ProxyMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.extension
         NetworkExtension:
           NEMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.filter

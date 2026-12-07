@@ -59,14 +59,14 @@ private struct MenuContent: View {
     var body: some View {
         @Bindable var model = model
         Text(model.phase.title)
-        Button(model.phase == .off ? "Activer" : "Désactiver") { Task { await model.toggle() } }
+        Button(model.phase == .off ? "Turn On" : "Turn Off") { Task { await model.toggle() } }
             .disabled(model.phase == .off && model.apps.isEmpty)
         Divider()
-        Button("Ouvrir Pelure") {
+        Button("Open Pelure") {
             openWindow(id: "main")
             NSApp.activate()
         }
-        Toggle("Lancer à l’ouverture de session", isOn: $model.opensAtLogin)
-        Button("Quitter") { NSApp.terminate(nil) }
+        Toggle("Launch at login", isOn: $model.opensAtLogin)
+        Button("Quit") { NSApp.terminate(nil) }
     }
 }
