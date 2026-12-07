@@ -15,6 +15,7 @@ This is a prototype. Do not rely on it if being identified would put you at risk
 - [App/](App/): the SwiftUI window and menu bar item.
 - [ExtensionShared/Route.swift](ExtensionShared/Route.swift): the rules that decide what goes through Tor, shared by both extensions.
 - [Tests/run.sh](Tests/run.sh): exercises the engine on the live Tor network, without the extensions. `Tests/run.sh policy` checks the routing rules.
+- [Tests/leak.sh](Tests/leak.sh): looks for leaks on the installed app. `sudo Tests/leak.sh` captures network traffic while it kills the Tor extension five times. The test traffic goes to addresses that lead nowhere, so a leak does not show your IP address to any website.
 
 ## Building
 
