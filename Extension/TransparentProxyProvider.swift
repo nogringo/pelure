@@ -106,14 +106,6 @@ final class TransparentProxyProvider: NETransparentProxyProvider, NEAppProxyUDPF
     }
 }
 
-extension NEAppProxyFlow {
-    func refuse() {
-        let error = NSError(domain: NEAppProxyErrorDomain, code: NEAppProxyFlowError.refused.rawValue)
-        closeReadWithError(error)
-        closeWriteWithError(error)
-    }
-}
-
 extension NEAppProxyTCPFlow {
     func read() async throws -> Data {
         try await withCheckedThrowingContinuation { continuation in

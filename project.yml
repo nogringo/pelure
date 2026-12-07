@@ -101,10 +101,11 @@ targets:
         NetworkExtension:
           NEMachServiceName: $(TeamIdentifierPrefix)org.pelure.app.filter.$(CURRENT_PROJECT_VERSION)
           NEProviderClasses:
+            com.apple.networkextension.app-proxy: $(PRODUCT_MODULE_NAME).BackupProxyProvider
             com.apple.networkextension.filter-data: $(PRODUCT_MODULE_NAME).FilterProvider
     entitlements:
       path: Filter/Filter.entitlements
       properties:
         com.apple.security.app-sandbox: true
-        com.apple.developer.networking.networkextension: [content-filter-provider]
+        com.apple.developer.networking.networkextension: [app-proxy-provider, content-filter-provider]
         com.apple.security.application-groups: [$(TeamIdentifierPrefix)org.pelure.app]

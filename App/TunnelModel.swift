@@ -31,6 +31,7 @@ final class TunnelModel {
 
     private let installer = ExtensionInstaller()
     private var manager: NETransparentProxyManager?
+    private var backupManager: NETransparentProxyManager?
     private var polling: Task<Void, Never>?
     /// False until the installed extensions are known to match this version of the app.
     private var extensionsCurrent = false
@@ -81,13 +82,19 @@ final class TunnelModel {
 
     func load() async {
         guard manager == nil else { return }
-        manager = try? await NETransparentProxyManager.loadAllFromPreferences().first
+        let managers = (try? await NETransparentProxyManager.loadAllFromPreferences()) ?? []
+        func saved(for provider: String) -> NETransparentProxyManager? {
+            managers.first { ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == provider }
+        }
+        manager = saved(for: ExtensionInstaller.proxy)
+        backupManager = saved(for: ExtensionInstaller.filter)
         try? await NEFilterManager.shared().loadFromPreferences()
         let running = [.connected, .connecting, .reasserting].contains(manager?.connection.status)
         // An enabled kill switch means Pelure was never turned off: after a crash or a reboot, resume.
         if running || NEFilterManager.shared().isEnabled {
             poll(lastStart: .distantPast)
         } else {
+            backupManager?.connection.stopVPNTunnel()
             try? await setDNSProxy(enabled: false)
         }
     }
@@ -161,6 +168,7 @@ final class TunnelModel {
         }
         try await setDNSProxy(enabled: true)
         let connection = try await saveManager().connection
+        try await startBackupProxy()
         try checkNotTurnedOff()
         try connection.startVPNTunnel()
     }
@@ -173,13 +181,18 @@ final class TunnelModel {
     private func disconnect() async {
         polling?.cancel()
         phase = .stopping
-        manager?.connection.stopVPNTunnel()
+        stopProxies()
         do {
             try await setDNSProxy(enabled: false)
             try await setKillSwitch(enabled: false)
         } catch { self.error = self.error ?? error.localizedDescription }
         streams = [:]
         phase = .off
+    }
+
+    private func stopProxies() {
+        manager?.connection.stopVPNTunnel()
+        backupManager?.connection.stopVPNTunnel()
     }
 
     private func savePreferences() {
@@ -204,7 +217,9 @@ final class TunnelModel {
     }
 
     private func saveManager() async throws -> NETransparentProxyManager {
+        try checkNotTurnedOff()
         let manager = self.manager ?? NETransparentProxyManager()
+        self.manager = manager
         let configuration = NETunnelProviderProtocol()
         configuration.providerBundleIdentifier = ExtensionInstaller.proxy
         configuration.serverAddress = "Tor"
@@ -212,10 +227,32 @@ final class TunnelModel {
         manager.protocolConfiguration = configuration
         manager.localizedDescription = "Pelure"
         manager.isEnabled = true
+        // While macOS starts a proxy on demand, new connections escape the kill switch.
+        manager.isOnDemandEnabled = false
         try await manager.saveToPreferences()
         try await manager.loadFromPreferences()
-        self.manager = manager
         return manager
+    }
+
+    private func startBackupProxy() async throws {
+        let manager = backupManager ?? NETransparentProxyManager()
+        guard [.invalid, .disconnected].contains(manager.connection.status) else { return }
+        if backupManager != nil { try await manager.loadFromPreferences() }
+        try checkNotTurnedOff()
+        backupManager = manager
+        // A new manager already says that it is enabled.
+        if manager.protocolConfiguration == nil || !manager.isEnabled {
+            let configuration = NETunnelProviderProtocol()
+            configuration.providerBundleIdentifier = ExtensionInstaller.filter
+            configuration.serverAddress = "Pelure"
+            manager.protocolConfiguration = configuration
+            manager.localizedDescription = String(localized: "Pelure Kill Switch")
+            manager.isEnabled = true
+            try await manager.saveToPreferences()
+            try await manager.loadFromPreferences()
+            try checkNotTurnedOff()
+        }
+        try manager.connection.startVPNTunnel()
     }
 
     private func setDNSProxy(enabled: Bool) async throws {
@@ -301,11 +338,13 @@ final class TunnelModel {
                     } catch { self.error = error.localizedDescription }
                     if Task.isCancelled, phase == .off || phase == .stopping {
                         // Turned off while restarting.
-                        manager?.connection.stopVPNTunnel()
+                        stopProxies()
                         try? await setDNSProxy(enabled: false)
                         try? await setKillSwitch(enabled: false)
                         return
                     }
+                } else if extensionsCurrent {
+                    try? await startBackupProxy()
                 }
                 if connection == .connected, let data = await send(.status), !Task.isCancelled,
                    let status = try? JSONDecoder().decode(EngineStatus.self, from: data) {

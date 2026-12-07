@@ -41,7 +41,8 @@ final class ProxyStatusClient: @unchecked Sendable {
 
     init(makeConnection: @escaping () -> NSXPCConnection) { self.makeConnection = makeConnection }
 
-    func isRouting(timeout: Duration = .seconds(3)) async -> Bool {
+    /// The timeout is shorter than the second after which TCP sends its first packet again.
+    func isRouting(timeout: Duration = .milliseconds(800)) async -> Bool {
         let connection = connection()
         return await withCheckedContinuation { continuation in
             let once = Once(continuation)
@@ -53,6 +54,19 @@ final class ProxyStatusClient: @unchecked Sendable {
                 once.resume(false)
             }
         }
+    }
+
+    /// For callers that must answer at once.
+    func waitForIsRouting(timeout: DispatchTimeInterval = .milliseconds(300)) -> Bool {
+        let replied = DispatchSemaphore(value: 0)
+        var routing = false
+        let proxy = connection().remoteObjectProxyWithErrorHandler { _ in replied.signal() }
+        guard let service = proxy as? ProxyStatusService else { return false }
+        service.isRouting {
+            routing = $0
+            replied.signal()
+        }
+        return replied.wait(timeout: .now() + timeout) == .success && routing
     }
 
     private func connection() -> NSXPCConnection {

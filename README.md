@@ -11,7 +11,7 @@ This is a prototype. Do not rely on it if being identified would put you at risk
 
 - [core/](core/): the Tor engine, written in Rust on top of Arti and exposed to Swift through a small C interface. A failed connection is retried on another circuit, up to three attempts.
 - [Extension/](Extension/): a system extension with two providers. A transparent proxy carries TCP traffic and answers DNS lookups for the apps that use Tor. A DNS proxy handles the remaining lookups and forwards those of direct apps to their usual resolver.
-- [Filter/](Filter/): the kill switch, in a second, independent system extension. An app that must use Tor can reach the Internet only while the Tor extension confirms that it is routing traffic, which it does once macOS has handed it a first connection. No answer means the connection is blocked. Turning Pelure off by hand lifts the block.
+- [Filter/](Filter/): the kill switch, in a second, independent system extension. An app that must use Tor can reach the Internet only while the Tor extension confirms that it is routing traffic, which it does once macOS has handed it a first connection. No answer means the connection is blocked. It has two providers: a content filter, and a backup transparent proxy that refuses connections while the Tor extension is down. The filter alone is not enough, because macOS sends the first TCP packet before it has the filter's verdict. Turning Pelure off by hand lifts the block.
 - [App/](App/): the SwiftUI window and menu bar item.
 - [ExtensionShared/Route.swift](ExtensionShared/Route.swift): the rules that decide what goes through Tor, shared by both extensions.
 - [Tests/run.sh](Tests/run.sh): exercises the engine on the live Tor network, without the extensions. `Tests/run.sh policy` checks the routing rules.
@@ -32,7 +32,7 @@ Copy `build/Build/Products/Debug/Pelure.app` to `/Applications` before launching
 ## Known limitations
 
 - The kill switch does not protect you if its own extension crashes, or while the extensions are being updated.
-- After a reboot, apps that must use Tor stay blocked for a few seconds, until Pelure launches at login and restarts Tor. If launch at login is off, they stay blocked until you open Pelure. In All apps mode, that is nearly the whole Mac.
+- After a reboot, apps that must use Tor stay blocked for a few seconds, until Pelure launches at login and restarts Tor. If launch at login is off, they stay blocked until you open Pelure. In All apps mode, that is nearly the whole Mac. Until Pelure opens, the content filter works without the backup proxy: no data gets through, but the first packet of a TCP connection can, and it shows your real IP address to the server.
 - Connections opened before Pelure was turned on stay direct. Relaunch the app to route them.
 - In All apps mode, macOS services (updates, iCloud, the clock) still connect directly to Apple, which sees your real IP address. They reach every other server through Tor. The login window of public Wi-Fi networks is also direct.
 - In All apps mode, a program can still connect directly by running or controlling an app you excluded, such as a terminal.
