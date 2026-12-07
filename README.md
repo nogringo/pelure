@@ -35,6 +35,8 @@ Copy `build/Build/Products/Debug/Pelure.app` to `/Applications` before launching
 - After a reboot, apps that must use Tor stay blocked for a few seconds, until Pelure launches at login and restarts Tor. If launch at login is off, they stay blocked until you open Pelure. In All apps mode, that is nearly the whole Mac.
 - Connections opened before Pelure was turned on stay direct. Relaunch the app to route them.
 - In All apps mode, macOS services (updates, iCloud, the clock) still connect directly to Apple, which sees your real IP address. They reach every other server through Tor. The login window of public Wi-Fi networks is also direct.
+- In All apps mode, a program can still connect directly by running or controlling an app you excluded, such as a terminal.
+- Exclusions follow an app's location. If you move an excluded app, it goes through Tor until you exclude it again.
 - Virtual machines that have their own network connection bypass Pelure.
 - UDP is blocked for apps that use Tor, which affects QUIC and most audio and video calls. Tor only carries TCP.
 - Apps that use Tor cannot resolve names that exist only on your local DNS server. Only IPv4 address lookups get an answer.

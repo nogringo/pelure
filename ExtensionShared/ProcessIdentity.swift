@@ -12,6 +12,12 @@ struct ProcessIdentity {
     var owner: String {
         path.contains(".app/Contents/MacOS/") ? path : responsiblePath ?? path
     }
+
+    /// File name of a system extension or privileged helper, which starts with its bundle identifier.
+    /// Only root can write to these folders, whereas anyone can sign a program with any identifier.
+    var installedName: String? {
+        path.firstMatch(of: /^\/Library\/(?:SystemExtensions\/[^\/]+|PrivilegedHelperTools)\/([^\/]+)/).map { String($0.1) }
+    }
 }
 
 extension ProcessIdentity {

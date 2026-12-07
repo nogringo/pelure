@@ -11,18 +11,25 @@ enum Route: Equatable {
 extension RoutingPolicy {
     private static let pelure = Bundle.main.bundleIdentifier.map { ($0 as NSString).deletingPathExtension } ?? "org.pelure.app"
 
-    /// Anything that cannot be identified goes through Tor in `allApps` mode.
+    /// Anything that cannot be identified goes through Tor in `allApps` mode. A signing identifier is easy to
+    /// forge, so it can send a program through Tor but never let it connect directly.
     func route(signingIdentifier: String, process: ProcessIdentity?) -> Route {
-        let identifier = signingIdentifier.replacing(/^[A-Z0-9]{10}\./, with: "")
+        let installedName = process?.installedName ?? ""
         // Tor's own connections.
-        if identifier == Self.pelure || identifier.hasPrefix(Self.pelure + ".") { return .direct }
+        if installedName.hasPrefix(Self.pelure + ".") { return .direct }
 
+        let identifier = signingIdentifier.replacing(/^[A-Z0-9]{10}\./, with: "")
         let owner = process?.owner
-        if let app = apps.first(where: { $0.matches(signingIdentifier: identifier, owner: owner) }) {
-            return mode == .allApps ? .direct : .tor(circuit: app.path)
+        if mode == .chosenApps {
+            let app = apps.first { app in
+                identifier == app.id || identifier.hasPrefix(app.id + ".") || owner.map(app.contains) == true
+            }
+            return app.map { .tor(circuit: $0.path) } ?? .direct
         }
-        guard mode == .allApps else { return .direct }
         guard let owner else { return .tor(circuit: identifier.isEmpty ? "unknown" : identifier) }
+        if apps.contains(where: { $0.contains(owner) || installedName == $0.id || installedName.hasPrefix($0.id + ".") }) {
+            return .direct
+        }
         // Shows the login page of public Wi-Fi networks, which comes before any Tor connection.
         if owner.hasPrefix("/System/Library/CoreServices/Captive Network Assistant.app/") { return .direct }
         return SystemService.contains(owner) ? .systemService(circuit: owner) : .tor(circuit: Self.enclosingApp(owner))

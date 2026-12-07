@@ -123,8 +123,7 @@ final class TunnelModel {
     }
 
     private func append(_ app: AppRule) {
-        guard !(mode == .allApps ? excludedApps : chosenApps).contains(where: { $0.id == app.id }) else { return }
-        if mode == .allApps { excludedApps.append(app) } else { chosenApps.append(app) }
+        if mode == .allApps { excludedApps.addOrUpdate(app) } else { chosenApps.addOrUpdate(app) }
     }
 
     func newCircuit(_ app: AppRule) async {
@@ -312,5 +311,12 @@ final class TunnelModel {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+    }
+}
+
+private extension [AppRule] {
+    /// An app that moved keeps its identifier but needs its new path to be recognized.
+    mutating func addOrUpdate(_ app: AppRule) {
+        if let index = firstIndex(where: { $0.id == app.id }) { self[index] = app } else { append(app) }
     }
 }

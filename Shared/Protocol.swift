@@ -7,11 +7,7 @@ struct AppRule: Codable, Hashable, Identifiable {
     /// Also names the Tor circuit the app is isolated on.
     let path: String
 
-    func matches(signingIdentifier: String, owner: String?) -> Bool {
-        if signingIdentifier == id || signingIdentifier.hasPrefix(id + ".") { return true }
-        guard let owner else { return false }
-        return owner == path || owner.hasPrefix(path + "/")
-    }
+    func contains(_ program: String) -> Bool { program == path || program.hasPrefix(path + "/") }
 }
 
 struct RoutingPolicy: Codable, Equatable {
