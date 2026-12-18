@@ -66,7 +66,20 @@ struct ContentView: View {
         }
     }
 
+    /// The steps never hide a list of apps while Pelure is off.
+    private var showsSetup: Bool {
+        model.needsSetup && (model.phase != .off || model.mode == .allApps && model.excludedApps.isEmpty)
+    }
+
     @ViewBuilder private var appList: some View {
+        if showsSetup {
+            SetupSteps(phase: model.phase, step: model.setupStep)
+        } else {
+            apps
+        }
+    }
+
+    @ViewBuilder private var apps: some View {
         switch model.mode {
         case .allApps:
             let torApps = model.torApps

@@ -22,7 +22,12 @@ final class TunnelModel {
         }
     }
 
+    enum SetupStep: Comparable { case extensions, configurations, tor }
+
     private(set) var phase = Phase.off
+    /// True until Pelure connects for the first time, which is when macOS asks for every permission.
+    private(set) var needsSetup = false
+    private(set) var setupStep = SetupStep.extensions
     private(set) var mode = RoutingPolicy.Mode.allApps
     private(set) var excludedApps: [AppRule] = []
     private(set) var chosenApps: [AppRule] = []
@@ -95,6 +100,7 @@ final class TunnelModel {
         }
         manager = saved(for: ExtensionInstaller.proxy)
         backupManager = saved(for: ExtensionInstaller.filter)
+        needsSetup = manager == nil
         try? await NEFilterManager.shared().loadFromPreferences()
         let running = [.connected, .connecting, .reasserting].contains(manager?.connection.status)
         // An enabled kill switch means Pelure was never turned off: after a crash or a reboot, resume.
@@ -148,6 +154,7 @@ final class TunnelModel {
     private func connect() async {
         error = nil
         phase = .connecting(0)
+        setupStep = .extensions
         do {
             extensionsCurrent = false
             try await startProxies()
@@ -170,6 +177,7 @@ final class TunnelModel {
             try checkNotTurnedOff()
             if phase == .needsApproval { phase = .connecting(0) }
             extensionsCurrent = true
+            setupStep = .configurations
             // The kill switch goes first, so the apps stay blocked until the proxy routes them.
             try await setKillSwitch(enabled: true)
         }
@@ -178,6 +186,7 @@ final class TunnelModel {
         try await startBackupProxy()
         try checkNotTurnedOff()
         try connection.startVPNTunnel()
+        setupStep = .tor
     }
 
     /// Keeps a pending change from enabling anything again after Pelure is turned off.
@@ -412,6 +421,7 @@ final class TunnelModel {
         } else {
             phase = status.ready && open == true ? .connected : .connecting(status.progress)
         }
+        if phase == .connected { needsSetup = false }
         streams = current ? status.streams : [:]
         if current, !extensionsCurrent {
             extensionsCurrent = true

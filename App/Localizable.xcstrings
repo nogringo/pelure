@@ -101,6 +101,26 @@
         }
       }
     },
+    "Allow the extensions": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser les extensions"
+          }
+        }
+      }
+    },
+    "Allow the network configurations": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser les configurations réseau"
+          }
+        }
+      }
+    },
     "Apps blocked": {
       "localizations": {
         "fr": {
@@ -201,6 +221,16 @@
         }
       }
     },
+    "In System Settings > General > Login Items & Extensions > Network Extensions, turn on the two Pelure extensions.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans Réglages Système > Général > Ouverture et extensions > Extensions du réseau, active les deux extensions Pelure."
+          }
+        }
+      }
+    },
     "Launch at login": {
       "localizations": {
         "fr": {
@@ -287,6 +317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ouvrir Pelure"
+          }
+        }
+      }
+    },
+    "Open System Settings": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir Réglages Système"
           }
         }
       }
@@ -397,6 +437,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ne plus faire passer %@ par Tor"
+          }
+        }
+      }
+    },
+    "The first time, macOS asks for your permission.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La première fois, macOS te demande ton autorisation."
           }
         }
       }
@@ -517,6 +567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mise à jour prête"
+          }
+        }
+      }
+    },
+    "macOS asks a few times whether Pelure may filter and route your connections. Click Allow each time.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS demande plusieurs fois si Pelure peut filtrer et acheminer tes connexions. Clique sur Autoriser à chaque fois."
           }
         }
       }
