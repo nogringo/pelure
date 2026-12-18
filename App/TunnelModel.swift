@@ -40,6 +40,7 @@ final class TunnelModel {
     private let excludedAppsKey = "excludedApps"
     private let chosenAppsKey = "apps"
     private let loginItemOfferedKey = "loginItemOffered"
+    private let backupProxySignatureKey = "backupProxySignature"
 
     var opensAtLogin = SMAppService.mainApp.status == .enabled {
         didSet {
@@ -247,7 +248,10 @@ final class TunnelModel {
         try checkNotTurnedOff()
         backupManager = manager
         // A new manager already says that it is enabled.
-        if manager.protocolConfiguration == nil || !manager.isEnabled {
+        // macOS only starts a saved proxy for the signature that saved it, so a build signed differently saves it again.
+        let signature = Self.signature
+        let signatureChanged = UserDefaults.standard.string(forKey: backupProxySignatureKey) != signature
+        if manager.protocolConfiguration == nil || !manager.isEnabled || signatureChanged {
             let configuration = NETunnelProviderProtocol()
             configuration.providerBundleIdentifier = ExtensionInstaller.filter
             configuration.serverAddress = "Pelure"
@@ -256,10 +260,23 @@ final class TunnelModel {
             manager.isEnabled = true
             try await manager.saveToPreferences()
             try await manager.loadFromPreferences()
+            UserDefaults.standard.set(signature, forKey: backupProxySignatureKey)
             try checkNotTurnedOff()
         }
         try manager.connection.startVPNTunnel()
     }
+
+    private static let signature: String? = {
+        var code: SecCode?
+        var staticCode: SecStaticCode?
+        var requirement: SecRequirement?
+        var text: CFString?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
+              SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
+              SecCodeCopyDesignatedRequirement(staticCode, [], &requirement) == errSecSuccess, let requirement,
+              SecRequirementCopyString(requirement, [], &text) == errSecSuccess else { return nil }
+        return text as String?
+    }()
 
     /// After a reboot, macOS refuses to start a proxy until there is a network, and that is when apps start to leak.
     private func networkIsUp() async {
