@@ -7,6 +7,17 @@ Tor for every app on your Mac, inspired by Tor VPN on Android. Each app gets its
 
 This is a prototype. Do not rely on it if being identified would put you at risk.
 
+## Installing
+
+You need an Apple silicon Mac running macOS 15 or later.
+
+1. Download the `.dmg` file from the [latest release](https://github.com/nogringo/pelure/releases/latest).
+2. Open it and drag Pelure to Applications. macOS only loads Pelure's extensions from there.
+3. Open Pelure and click the onion.
+4. Allow the Pelure extensions in System Settings > General > Login Items & Extensions, then allow the network configurations macOS asks about.
+
+Read the [known limitations](#known-limitations) before you rely on it.
+
 ## How it works
 
 - [core/](core/): the Tor engine, written in Rust on top of Arti and exposed to Swift through a small C interface. A failed connection is retried on another circuit, up to three attempts.
