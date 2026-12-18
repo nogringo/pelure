@@ -40,7 +40,7 @@ Copy `build/Build/Products/Debug/Pelure.app` to `/Applications` before launching
 - In All apps mode, a program can still connect directly by running or controlling an app you excluded, such as a terminal.
 - Exclusions follow an app's location. If you move an excluded app, it goes through Tor until you exclude it again.
 - Virtual machines that have their own network connection bypass Pelure.
-- UDP is blocked for apps that use Tor, which affects QUIC and most audio and video calls. Tor only carries TCP.
+- UDP is blocked for apps that use Tor, because Tor only carries TCP. Browsers fall back from QUIC to TCP. Audio and video calls work only in apps that can fall back to TCP, such as Signal.
 - Apps that use Tor cannot resolve names that exist only on your local DNS server. Only IPv4 address lookups get an answer.
 - The local network stays directly reachable.
 - New connections move to a fresh circuit about every 10 minutes, as usual with Tor.
